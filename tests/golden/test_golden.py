@@ -9,6 +9,8 @@ import string
 import golden
 import pytest
 
+import chartrank as cr
+
 
 @pytest.fixture(scope="module")
 def pairs() -> list[dict[str, object]]:
@@ -39,6 +41,18 @@ def test_every_pair_offers_a_real_choice(pair: dict[str, object]) -> None:
     assert golden.star_kind(pair) in key.values()
 
 
+@pytest.mark.parametrize("pair", golden.load_pairs(), ids=lambda pair: pair["id"])
+def test_shown_order_is_frozen_and_matches_the_catalog(pair: dict[str, object]) -> None:
+    # The letters testers answered with must keep pointing to the same charts,
+    # whatever the catalog order becomes; and the same charts must still exist.
+    assert pair.get("shown"), "freeze the order shown to testers in pairs.yaml"
+    data = golden.load_data(str(pair["data"]))
+    current = {
+        c.spec.kind for c in cr.suggest(data, pair["x"], pair["y"], pair["intent"])
+    }
+    assert set(pair["shown"]) == current  # type: ignore[arg-type]
+
+
 def test_shuffle_is_the_same_every_time(pairs: list[dict[str, object]]) -> None:
     pair = pairs[0]
     assert golden.shuffled_kinds(pair) == golden.shuffled_kinds(pair)
@@ -55,6 +69,17 @@ def test_majority_and_ties() -> None:
     assert golden.majority(["B", "A", "B"]) == ["B"]
     assert golden.majority(["A", "B"]) == ["A", "B"]
     assert golden.majority([]) == []
+
+
+def test_hesitation_between_two_charts_is_a_tie(
+    tmp_path: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sheet = tmp_path / "answers.csv"  # type: ignore[operator]
+    sheet.write_text("pair,tester_1\np1, a / C \n", encoding="utf-8")
+    monkeypatch.setattr(golden, "ANSWERS_FILE", sheet)
+    letters = golden.load_answers()["p1"]
+    assert letters == ["A", "C"]
+    assert golden.majority(letters) == ["A", "C"]
 
 
 def test_report_without_answers() -> None:

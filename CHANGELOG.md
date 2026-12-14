@@ -38,6 +38,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Chart kind `hexbin` renamed `density_heatmap` (Plotly has no native
   hexbin); numeric × boolean overlaid histograms renamed `histogram_by_class`.
 - Median bars show the interquartile range (no random resampling).
+- Catalog order adjusted after the golden test (★ agreement 53 % → 83 %):
+  density curves before overlaid histograms, line + rolling mean before the
+  raw line, rate by bin before box plots for a numeric × boolean pair.
 
 ### Fixed
 

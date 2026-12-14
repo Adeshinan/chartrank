@@ -1,6 +1,8 @@
 # Golden pairs (task 1.4): 30 reference cases to check the ★ against human choices.
 #
 # - data: file in tests/data/ ; x, y, intent: arguments of cr.suggest()
+# - shown: the charts in the order the testers saw them (A, B, C...). Frozen:
+#   never edit it, or the letters in answers.csv would point to other charts.
 # - human_star: chart kind chosen by most testers (filled by `golden.py fill`)
 # - notes: why the pair is interesting
 #
@@ -13,70 +15,80 @@
   x: Pclass
   y: Fare
   intent: compare
-  human_star: null
+  shown: [strip, violin, box, bar_median]  # A, B, C... as in the booklet
+  human_star: box
   notes: "Fare is very skewed (4.79): the mean is misleading"
 - id: titanic_age_by_sex
   data: titanic.csv
   x: Sex
   y: Age
   intent: compare
-  human_star: null
+  shown: [bar_median, strip, box, violin]  # A, B, C... as in the booklet
+  human_star: bar_median
   notes: "Two groups, 20 % missing ages"
 - id: titanic_fare_by_port
   data: titanic.csv
   x: Embarked
   y: Fare
   intent: compare
-  human_star: null
+  shown: [strip, bar_median, box, violin]  # A, B, C... as in the booklet
+  human_star: strip
   notes: "Unbalanced groups (Q is small)"
 - id: titanic_age_distribution_by_sex
   data: titanic.csv
   x: Sex
   y: Age
   intent: distribution
-  human_star: null
+  shown: [histogram_overlay, density_by_group]  # A, B, C... as in the booklet
+  human_star: density_by_group
   notes: "Shape of the age distribution in each group"
 - id: titanic_age_distribution_by_class
   data: titanic.csv
   x: Pclass
   y: Age
   intent: distribution
-  human_star: null
+  shown: [histogram_overlay, density_by_group]  # A, B, C... as in the booklet
+  human_star: density_by_group
   notes: "Three groups of different sizes"
 - id: titanic_age_fare
   data: titanic.csv
   x: Age
   y: Fare
   intent: relationship
-  human_star: null
+  shown: [scatter, scatter_trend, density_heatmap]  # A, B, C... as in the booklet
+  human_star: scatter_trend
   notes: "Weak relationship, skewed y"
 - id: titanic_sex_port
   data: titanic.csv
   x: Sex
   y: Embarked
   intent: composition
-  human_star: null
+  shown: [stacked_bar_100, grouped_bar, count_heatmap]  # A, B, C... as in the booklet
+  human_star: grouped_bar
   notes: "Two categories"
 - id: titanic_class_survival
   data: titanic.csv
   x: Pclass
   y: Survived
   intent: compare
-  human_star: null
+  shown: [grouped_bar, count_heatmap, stacked_bar_100]  # A, B, C... as in the booklet
+  human_star: grouped_bar
   notes: "Boolean drawn as a category"
 - id: titanic_fare_survival
   data: titanic.csv
   x: Fare
   y: Survived
   intent: compare
-  human_star: null
+  shown: [rate_by_bin, histogram_by_class, box_by_class]  # A, B, C... as in the booklet
+  human_star: rate_by_bin
   notes: "Numeric x boolean row"
 - id: titanic_age_survival
   data: titanic.csv
   x: Age
   y: Survived
   intent: compare
-  human_star: null
+  shown: [histogram_by_class, rate_by_bin, box_by_class]  # A, B, C... as in the booklet
+  human_star: rate_by_bin
   notes: "Numeric x boolean, missing ages"
 
 # --- Palmer penguins (344 penguins) ------------------------------------------
@@ -85,56 +97,64 @@
   x: species
   y: body_mass_g
   intent: compare
-  human_star: null
+  shown: [box, strip, bar_median, violin]  # A, B, C... as in the booklet
+  human_star: box
   notes: "Clear differences between species"
 - id: penguins_flipper_by_island
   data: penguins.csv
   x: island
   y: flipper_length_mm
   intent: compare
-  human_star: null
+  shown: [bar_median, strip, violin, box]  # A, B, C... as in the booklet
+  human_star: bar_median
   notes: "Groups mix several species"
 - id: penguins_bill_distribution_by_species
   data: penguins.csv
   x: species
   y: bill_length_mm
   intent: distribution
-  human_star: null
+  shown: [density_by_group, histogram_overlay]  # A, B, C... as in the booklet
+  human_star: density_by_group
   notes: "Well-separated distributions"
 - id: penguins_mass_distribution_by_sex
   data: penguins.csv
   x: sex
   y: body_mass_g
   intent: distribution
-  human_star: null
+  shown: [histogram_overlay, density_by_group]  # A, B, C... as in the booklet
+  human_star: density_by_group
   notes: "Overlapping distributions"
 - id: penguins_bill_shape
   data: penguins.csv
   x: bill_length_mm
   y: bill_depth_mm
   intent: relationship
-  human_star: null
+  shown: [density_heatmap, scatter_trend, scatter]  # A, B, C... as in the booklet
+  human_star: scatter_trend / scatter
   notes: "Simpson's paradox: negative overall, positive within species"
 - id: penguins_flipper_mass
   data: penguins.csv
   x: flipper_length_mm
   y: body_mass_g
   intent: relationship
-  human_star: null
+  shown: [scatter_trend, density_heatmap, scatter]  # A, B, C... as in the booklet
+  human_star: scatter_trend / scatter
   notes: "Strong positive relationship"
 - id: penguins_island_species
   data: penguins.csv
   x: island
   y: species
   intent: composition
-  human_star: null
+  shown: [grouped_bar, stacked_bar_100, count_heatmap]  # A, B, C... as in the booklet
+  human_star: grouped_bar
   notes: "Some species live on one island only"
 - id: penguins_species_sex
   data: penguins.csv
   x: species
   y: sex
   intent: compare
-  human_star: null
+  shown: [count_heatmap, stacked_bar_100, grouped_bar]  # A, B, C... as in the booklet
+  human_star: grouped_bar
   notes: "Balanced sexes"
 
 # --- Tips (244 restaurant bills) ---------------------------------------------
@@ -143,49 +163,56 @@
   x: day
   y: total_bill
   intent: compare
-  human_star: null
+  shown: [violin, strip, bar_median, box]  # A, B, C... as in the booklet
+  human_star: bar_median / box
   notes: "Four days, Friday is small"
 - id: tips_tip_by_time
   data: tips.csv
   x: time
   y: tip
   intent: compare
-  human_star: null
+  shown: [strip, violin, box, bar_median]  # A, B, C... as in the booklet
+  human_star: box / bar_median
   notes: "Two groups"
 - id: tips_tip_distribution_by_smoker
   data: tips.csv
   x: smoker
   y: tip
   intent: distribution
-  human_star: null
+  shown: [density_by_group, histogram_overlay]  # A, B, C... as in the booklet
+  human_star: density_by_group
   notes: "Skewed tips"
 - id: tips_bill_tip
   data: tips.csv
   x: total_bill
   y: tip
   intent: relationship
-  human_star: null
+  shown: [scatter_trend, density_heatmap, scatter]  # A, B, C... as in the booklet
+  human_star: scatter_trend / scatter
   notes: "Clear positive relationship"
 - id: tips_day_time
   data: tips.csv
   x: day
   y: time
   intent: composition
-  human_star: null
+  shown: [stacked_bar_100, count_heatmap, grouped_bar]  # A, B, C... as in the booklet
+  human_star: grouped_bar
   notes: "Weekend dinners only"
 - id: tips_sex_smoker
   data: tips.csv
   x: sex
   y: smoker
   intent: compare
-  human_star: null
+  shown: [count_heatmap, grouped_bar, stacked_bar_100]  # A, B, C... as in the booklet
+  human_star: grouped_bar
   notes: "Two binary categories"
 - id: tips_tip_by_size
   data: tips.csv
   x: size
   y: tip
   intent: compare
-  human_star: null
+  shown: [violin, strip, box, bar_median]  # A, B, C... as in the booklet
+  human_star: box
   notes: "Discrete column (6 values) drawn as a category"
 
 # --- Sales (182 days, generated without random draws) ------------------------
@@ -194,33 +221,38 @@
   x: day
   y: revenue
   intent: trend
-  human_star: null
+  shown: [area, line, line_rolling]  # A, B, C... as in the booklet
+  human_star: line_rolling
   notes: "Weekly cycle and slow growth"
 - id: sales_orders_trend
   data: sales.csv
   x: day
   y: orders
   intent: trend
-  human_star: null
+  shown: [line_rolling, line, area]  # A, B, C... as in the booklet
+  human_star: line_rolling / area
   notes: "Weekly cycle"
 - id: sales_channel_share
   data: sales.csv
   x: day
   y: channel
   intent: composition
-  human_star: null
+  shown: [stacked_bar_period, stacked_area_100]  # A, B, C... as in the booklet
+  human_star: stacked_bar_period
   notes: "The web share grows from 30 % to 60 %"
 - id: sales_revenue_by_channel
   data: sales.csv
   x: channel
   y: revenue
   intent: compare
-  human_star: null
+  shown: [box, strip, bar_median, violin]  # A, B, C... as in the booklet
+  human_star: box / bar_median
   notes: "Three channels"
 - id: sales_orders_revenue
   data: sales.csv
   x: orders
   y: revenue
   intent: relationship
-  human_star: null
+  shown: [density_heatmap, scatter_trend, scatter]  # A, B, C... as in the booklet
+  human_star: scatter_trend / scatter
   notes: "Strong relationship, three channel lines"

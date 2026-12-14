@@ -52,9 +52,13 @@ def shuffled_kinds(pair: dict[str, Any]) -> dict[str, str]:
     """Letter -> chart kind, in the order shown to testers.
 
     The order is shuffled to avoid order bias (people tend to pick the first
-    chart), but with a fixed seed per pair: every tester sees the same order,
-    and the key can be recomputed at any time.
+    chart), with a fixed seed per pair so every tester sees the same order.
+    Once a booklet has been answered, that order is frozen in pairs.yaml
+    (``shown``): it must never change afterwards, even if the catalog order
+    does, or the testers' letters would point to other charts.
     """
+    if pair.get("shown"):
+        return dict(zip(string.ascii_uppercase, pair["shown"], strict=False))
     gallery = cr.suggest(load_data(pair["data"]), pair["x"], pair["y"], pair["intent"])
     kinds = [chart.spec.kind for chart in gallery]
     random.Random(f"chartrank-golden-{pair['id']}").shuffle(kinds)
@@ -78,11 +82,15 @@ def load_answers() -> dict[str, list[str]]:
         return {}
     with ANSWERS_FILE.open(encoding="utf-8", newline="") as file:
         rows = list(csv.DictReader(file))
+    # A cell may hold one letter ("C") or a tester's hesitation between
+    # several charts ("A/C"): each letter then counts as one vote.
     return {
         row["pair"]: [
-            value.strip().upper()
+            letter.strip().upper()
             for key, value in row.items()
-            if key != "pair" and value and value.strip()
+            if key != "pair" and value
+            for letter in value.split("/")
+            if letter.strip()
         ]
         for row in rows
     }

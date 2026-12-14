@@ -193,12 +193,12 @@ Le catalogue v1.0 est volontairement court : une dizaine de types bien faits plu
 | x | y | Intention | Candidats (★ en premier) |
 | --- | --- | --- | --- |
 | Catégorie | Numérique | compare | ★ boîtes à moustaches · violons · barres de médiane avec écart interquartile (sans tirage aléatoire, décision du 20 nov.) · points superposés (strip) |
-| Catégorie | Numérique | distribution | ★ histogrammes superposés · courbes de densité par groupe |
+| Catégorie | Numérique | distribution | ★ courbes de densité par groupe · histogrammes superposés (ordre inversé le 15 déc., test golden) |
 | Numérique | Numérique | relationship | ★ nuage de points · histogramme 2D `density_heatmap` (gros volumes ; Plotly n'a pas de hexbin natif, décision du 20 nov.) · nuage + droite de tendance |
 | Catégorie | Catégorie | compare / composition | ★ barres groupées · barres empilées 100 % · carte de chaleur des effectifs |
-| Date | Numérique | trend | ★ courbe · courbe + moyenne glissante · aire (si cumul) |
+| Date | Numérique | trend | ★ courbe + moyenne glissante · courbe · aire (si cumul) (ordre ajusté le 15 déc., test golden) |
 | Date | Catégorie | composition | ★ aires empilées 100 % · barres empilées par période |
-| Numérique | Booléen | compare | ★ boîtes par classe · histogrammes superposés · taux par tranche |
+| Numérique | Booléen | compare | ★ taux par tranche · boîtes par classe · histogrammes superposés (ordre ajusté le 15 déc., test golden) |
 
 ### 6.3 Règles de garde (appliquées avant le choix ★)
 
@@ -371,6 +371,8 @@ Aucun appel réseau, aucun modèle d'IA : toutes les décisions sont des règles
 - **Fichiers communautaires** : `CONTRIBUTING.md` (comment ajouter un type au catalogue), `CODE_OF_CONDUCT.md`, modèles d'issues (bug, proposition de graphique).
 
 ## 11. Planning
+
+> **Replanification du 14 déc. 2026** : périmètre inchangé, v1.0 décalée au **25 janv. 2027**, v1.1 au 22 févr., v1.2 au 22 mars (détail des dates dans `taches.md`). Le tableau ci-dessous est le planning d'origine.
 
 FitRank est terminé le **15 novembre**. La mise en place de ChartRank se fait le **week-end du 14–15 novembre**, et le développement commence le **lundi 16 novembre**, avec environ **4 h par jour entièrement pour ChartRank**, en parallèle de la revue de littérature du projet de recherche.
 
