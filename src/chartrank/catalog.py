@@ -31,9 +31,12 @@ _PLOT_TYPES: dict[str, str | None] = {
 _CAT_CAT = ("grouped_bar", "stacked_bar_100", "count_heatmap")
 
 #: (plot type of x, plot type of y, intent) -> candidate chart kinds, ★ first.
+#: Order adjusted after the golden test (decision of 15 Dec 2026): density curves
+#: before overlaid histograms, line + rolling mean before the raw line, rate by
+#: bin before box plots for a boolean.
 CATALOG: dict[tuple[str, str, str], tuple[str, ...]] = {
     ("category", "numeric", "compare"): ("box", "violin", "bar_median", "strip"),
-    ("category", "numeric", "distribution"): ("histogram_overlay", "density_by_group"),
+    ("category", "numeric", "distribution"): ("density_by_group", "histogram_overlay"),
     ("numeric", "numeric", "relationship"): (
         "scatter",
         "density_heatmap",
@@ -41,12 +44,12 @@ CATALOG: dict[tuple[str, str, str], tuple[str, ...]] = {
     ),
     ("category", "category", "compare"): _CAT_CAT,
     ("category", "category", "composition"): _CAT_CAT,
-    ("date", "numeric", "trend"): ("line", "line_rolling", "area"),
+    ("date", "numeric", "trend"): ("line_rolling", "line", "area"),
     ("date", "category", "composition"): ("stacked_area_100", "stacked_bar_period"),
     ("numeric", "boolean", "compare"): (
+        "rate_by_bin",
         "box_by_class",
         "histogram_by_class",
-        "rate_by_bin",
     ),
 }
 

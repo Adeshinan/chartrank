@@ -42,7 +42,7 @@ def test_plot_type(semantic_type: str, n_distinct: int, expected: str | None) ->
         (("category", "numeric", "compare"), ["box", "violin", "bar_median", "strip"]),
         (
             ("category", "numeric", "distribution"),
-            ["histogram_overlay", "density_by_group"],
+            ["density_by_group", "histogram_overlay"],
         ),
         (
             ("numeric", "numeric", "relationship"),
@@ -56,14 +56,14 @@ def test_plot_type(semantic_type: str, n_distinct: int, expected: str | None) ->
             ("category", "category", "composition"),
             ["grouped_bar", "stacked_bar_100", "count_heatmap"],
         ),
-        (("date", "numeric", "trend"), ["line", "line_rolling", "area"]),
+        (("date", "numeric", "trend"), ["line_rolling", "line", "area"]),
         (
             ("date", "category", "composition"),
             ["stacked_area_100", "stacked_bar_period"],
         ),
         (
             ("numeric", "boolean", "compare"),
-            ["box_by_class", "histogram_by_class", "rate_by_bin"],
+            ["rate_by_bin", "box_by_class", "histogram_by_class"],
         ),
     ],
 )

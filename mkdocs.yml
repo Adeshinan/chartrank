@@ -10,6 +10,7 @@ copyright: Copyright &copy; 2026 Faïd Adéshinan ALAGBE · MIT License
 exclude_docs: |
   spec/
   journal/
+  decisions/
 
 theme:
   name: material
