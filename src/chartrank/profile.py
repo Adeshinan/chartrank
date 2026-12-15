@@ -5,13 +5,16 @@ For each column, ``profile()`` reports its semantic type (what the column
 it is *stored*), and a few indicators used later to pick and explain charts.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, replace
 from typing import Any, cast
 
 import numpy as np
 import pandas as pd
 
-from chartrank._validation import check_dataframe
+from chartrank._parse import NOTES, interpret
+from chartrank._validation import check_choice
+from chartrank.data import DataSource, load
 
 #: Semantic types that ``detect_type`` can return.
 SEMANTIC_TYPES = (
@@ -38,7 +41,25 @@ THRESHOLDS: dict[str, float] = {
     "id_min_rows": 20,
     # Text whose values are this long on average (in characters) is "text".
     "text_min_mean_length": 20,
+    # A text column is read as numbers, dates or yes/no when at least this
+    # share of its values can be read that way.
+    "parse_min_share": 0.95,
 }
+
+#: Types a user can force with ``types=`` (the others are found, not chosen).
+FORCEABLE_TYPES = tuple(t for t in SEMANTIC_TYPES if t not in ("empty", "constant"))
+
+#: Types whose skewness and extreme values are computed.
+_NUMERIC_TYPES = ("continuous", "discrete")
+#: Types whose most frequent value is reported.
+_LABEL_TYPES = (
+    "category",
+    "high_cardinality",
+    "boolean",
+    "ordinal",
+    "discrete",
+    "constant",
+)
 
 
 def detect_type(
@@ -116,46 +137,181 @@ def detect_type(
     return "high_cardinality"
 
 
-def profile(df: pd.DataFrame) -> pd.DataFrame:
-    """Describe each column of ``df``.
+@dataclass(frozen=True)
+class ColumnProfile:
+    """What ChartRank knows about one column.
+
+    Attributes:
+        name: Column name.
+        type: Semantic type (see ``detect_type``).
+        dtype: How pandas stores the column in the user's data.
+        missing: Share of missing values, between 0 and 1.
+        distinct: Number of distinct non-missing values.
+        skew: Asymmetry of numeric columns (NaN otherwise). Above 2, the
+            distribution is strongly stretched and its mean is misleading.
+        outliers: Share of extreme values (1.5 × IQR rule) of numeric
+            columns (NaN otherwise).
+        top: Most frequent value of label-like columns (None otherwise).
+        top_share: Share of that value among non-missing values.
+        note: How the column was read ("numbers stored as text", "type
+            forced"...), or an empty string.
+    """
+
+    name: str
+    type: str
+    dtype: str
+    missing: float
+    distinct: int
+    skew: float
+    outliers: float
+    top: object
+    top_share: float
+    note: str = ""
+
+
+class Profile:
+    """Semantic types and indicators of every column, as ``cr.profile`` returns.
+
+    ``p["Fare"]`` gives one ``ColumnProfile``; ``p.to_frame()`` gives the whole
+    profile as a pandas DataFrame (one row per column); in a notebook the
+    profile is displayed as that table.
+    """
+
+    #: Columns of ``to_frame()``, in order.
+    FIELDS = (
+        "type", "dtype", "missing", "distinct", "skew",
+        "outliers", "top", "top_share", "note",
+    )  # fmt: skip
+
+    def __init__(self, columns: list[ColumnProfile], data: pd.DataFrame) -> None:
+        self._columns = {column.name: column for column in columns}
+        #: The data as ChartRank reads it: text holding numbers, dates or
+        #: yes/no converted. A new DataFrame; the user's data is untouched.
+        self.data = data
+
+    def __getitem__(self, name: str) -> ColumnProfile:
+        check_choice(name, self._columns, "column")
+        return self._columns[name]
+
+    def __iter__(self) -> Iterator[ColumnProfile]:
+        return iter(self._columns.values())
+
+    def __len__(self) -> int:
+        return len(self._columns)
+
+    def to_frame(self) -> pd.DataFrame:
+        """The profile as a DataFrame: one row per column."""
+        return pd.DataFrame(
+            [[getattr(c, field) for field in self.FIELDS] for c in self],
+            index=pd.Index(list(self._columns), name="column"),
+            columns=list(self.FIELDS),
+        )
+
+    def __repr__(self) -> str:
+        return f"Profile of {len(self)} columns\n{self.to_frame().round(3)}"
+
+    def _repr_html_(self) -> str:
+        """Displayed as a table in notebooks."""
+        html: str = self.to_frame().round(3)._repr_html_()  # type: ignore[operator]
+        return html
+
+
+def profile(
+    data: DataSource,
+    *,
+    types: Mapping[str, str] | None = None,
+    thresholds: Mapping[str, float] | None = None,
+) -> Profile:
+    """Describe each column of a DataFrame or a data file.
+
+    Text columns that hold numbers ("1 200,50"), dates ("14/12/2026") or yes/no
+    answers ("Oui"/"Non") are read as such, on a copy: the user's data is
+    never modified.
 
     Args:
-        df: The data to describe. It is never modified.
+        data: A DataFrame, or the path of a CSV, Excel or Parquet file.
+        types: Force the semantic type of some columns, e.g.
+            ``{"Pclass": "ordinal"}``, when the detection is wrong.
+        thresholds: Change some detection thresholds, e.g.
+            ``{"category_max_distinct": 30}`` (see ``THRESHOLDS``).
 
     Returns:
-        One row per column (same order as ``df``), with:
-
-        - ``type``: the semantic type (see ``detect_type``);
-        - ``dtype``: the pandas dtype, as text (e.g. ``"float64"``);
-        - ``missing``: share of missing values, between 0 and 1;
-        - ``distinct``: number of distinct non-missing values;
-        - ``skew``: asymmetry of numeric columns (NaN for the others).
-          Above 2, the distribution is strongly stretched to one side and
-          its mean is misleading.
+        A ``Profile``: ``p["Fare"]``, ``p.to_frame()``, shown as a table in
+        notebooks.
 
     Raises:
-        TypeError: If ``df`` is not a pandas DataFrame.
+        TypeError: If ``data`` is neither a DataFrame nor a path.
+        ValueError: Unknown column in ``types``, unknown type or threshold
+            (the message suggests the closest name).
+
+    Example:
+        >>> import pandas as pd
+        >>> p = profile(pd.DataFrame({"price": ["1 200,50", "980,00", "15,90"]}))
+        >>> p["price"].type, p["price"].note
+        ('continuous', 'numbers stored as text')
     """
-    check_dataframe(df, "profile")
+    df = load(data, "profile")
+    forced = dict(types or {})
+    for column, semantic_type in forced.items():
+        check_choice(column, df.columns, "column")
+        check_choice(semantic_type, FORCEABLE_TYPES, "type")
+    t = dict(THRESHOLDS)
+    for key, value in (thresholds or {}).items():
+        check_choice(key, THRESHOLDS, "threshold")
+        t[key] = value
 
     n_rows = len(df)
-    rows = {}
-    for column in df.columns:
-        series = df[column]
-        semantic_type = detect_type(series)
-        rows[column] = {
-            "type": semantic_type,
-            "dtype": str(series.dtype),
-            "missing": series.isna().sum() / n_rows if n_rows else 0.0,
-            "distinct": series.nunique(dropna=True),
-            "skew": (
-                float(cast(float, series.skew()))
-                if semantic_type in ("continuous", "discrete")
-                else np.nan
-            ),
-        }
-    return pd.DataFrame.from_dict(
-        rows,
-        orient="index",
-        columns=["type", "dtype", "missing", "distinct", "skew"],
+    converted: dict[str, pd.Series[Any]] = {}
+    columns = []
+    for name in df.columns:
+        original = df[name]
+        series, parsed_as = interpret(original, t["parse_min_share"])
+        if parsed_as is not None:
+            converted[name] = series
+        semantic_type = forced.get(name) or detect_type(series, t)
+        notes = [NOTES[parsed_as]] if parsed_as else []
+        if name in forced:
+            notes.append("type forced")
+        columns.append(
+            _describe(str(name), series, semantic_type, str(original.dtype), n_rows)
+        )
+        columns[-1] = replace(columns[-1], note=", ".join(notes))
+    return Profile(columns, df.assign(**converted) if converted else df)
+
+
+def _describe(
+    name: str, series: "pd.Series[Any]", semantic_type: str, dtype: str, n_rows: int
+) -> ColumnProfile:
+    """Indicators of one (already interpreted) column."""
+    values = series.dropna()
+    numeric = semantic_type in _NUMERIC_TYPES and pd.api.types.is_numeric_dtype(values)
+    top, top_share = None, np.nan
+    if semantic_type in _LABEL_TYPES and len(values):
+        counts = values.value_counts()
+        top, top_share = counts.index[0], float(counts.iloc[0] / len(values))
+    return ColumnProfile(
+        name=name,
+        type=semantic_type,
+        dtype=dtype,
+        missing=float(series.isna().sum() / n_rows) if n_rows else 0.0,
+        distinct=int(values.nunique()),
+        skew=float(cast(float, values.skew())) if numeric else np.nan,
+        outliers=_outlier_share(values) if numeric else np.nan,
+        top=top,
+        top_share=top_share,
     )
+
+
+def _outlier_share(values: "pd.Series[Any]") -> float:
+    """Share of values outside [Q1 - 1.5 × IQR, Q3 + 1.5 × IQR].
+
+    IQR (interquartile range) = Q3 - Q1, the width of the middle half of the
+    values. Points outside the fences are the dots drawn beyond the whiskers
+    of a box plot.
+    """
+    if values.empty:
+        return np.nan
+    q1, q3 = values.quantile(0.25), values.quantile(0.75)
+    fence = 1.5 * (q3 - q1)
+    outside = (values < q1 - fence) | (values > q3 + fence)
+    return float(outside.mean())

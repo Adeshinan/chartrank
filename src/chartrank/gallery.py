@@ -12,7 +12,8 @@ from typing import Any
 
 import pandas as pd
 
-from chartrank.recommend import recommend
+from chartrank.data import DataSource
+from chartrank.recommend import recommend_with_profile
 from chartrank.render.plotly import chart_title, render
 from chartrank.spec import ChartSpec
 
@@ -117,11 +118,13 @@ class Gallery:
         )
 
 
-def suggest(df: pd.DataFrame, x: str, y: str, intent: str) -> Gallery:
+def suggest(data: DataSource, x: str, y: str, intent: str) -> Gallery:
     """Propose 1 to 5 charts for two columns and an intent, the best one first.
 
     Args:
-        df: The data. It is never modified.
+        data: A DataFrame (never modified), or the path of a CSV, Excel or
+            Parquet file. Text columns holding numbers, dates or yes/no
+            answers are read as such.
         x: First column.
         y: Second column.
         intent: ``"distribution"``, ``"compare"``, ``"relationship"``,
@@ -135,5 +138,6 @@ def suggest(df: pd.DataFrame, x: str, y: str, intent: str) -> Gallery:
         ValueError: Unknown column or intent, or impossible intent (the
             message lists the possible ones).
     """
-    specs = recommend(df, x, y, intent)
-    return Gallery([Chart(spec, df) for spec in specs])
+    specs, columns = recommend_with_profile(data, x, y, intent, function="suggest")
+    # draw from the data as ChartRank reads it ("1 200,50" -> 1200.5)
+    return Gallery([Chart(spec, columns.data) for spec in specs])

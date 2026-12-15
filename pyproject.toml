@@ -39,6 +39,8 @@ classifiers = [
 
 [project.optional-dependencies]
 static = ["kaleido>=1.0"]  # PNG / SVG export
+excel = ["openpyxl>=3.1"]  # read .xlsx files
+parquet = ["pyarrow>=15.0"]  # read .parquet files
 dev = [
     "pytest>=8.0",
     "pytest-cov>=5.0",

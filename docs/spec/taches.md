@@ -68,13 +68,13 @@ Les exigences EF-xx / ENF-xx sont dans `docs/spec/cahier_des_charges.md`.
 - **Tester** : chaque `kind` construit une figure avec au moins une trace ; `examples/prototype.ipynb` sur Titanic + Iris/penguins.
 - **Fini quand** : le notebook montre au moins 10 paires.
 
-### [ ] 1.4 · 30 paires de référence + test humain — 14 déc.
+### [x] 1.4 · 30 paires de référence + test humain — 14 déc.
 - **Branche** : `test/golden-pairs` · **Mode** : rapide (replanification du 20 nov. ; le test humain, c'est moi)
 - **Notions** : tests « golden » (de référence), évaluation par des humains, biais d'ordre (montrer les propositions dans le désordre).
 - **Attendu** : `tests/golden/pairs.yaml` (30 paires sur 4–5 petits jeux, toutes intentions, champ `human_star`) ; test à 3–5 personnes sans afficher la ★ ; `test_golden.py` qui affiche le taux d'accord.
 - **Fini quand** : taux d'accord connu, désaccords notés.
 
-### [ ] 1.5 · Décision go / ajuster / réduire — 15 déc.
+### [x] 1.5 · Décision go / ajuster / réduire — 15 déc.
 - **Branche** : `docs/decision-v1` · **Mode** : discussion
 - **Règle** : ≥ 60 % et retours positifs → go ; 40–60 % → ajuster l'ordre du catalogue puis go ; < 40 % → réduire (galerie sans ★) ou repenser.
 - **Fini quand** : `docs/decisions/2026-12-15-go.md` écrit (taux, 3 désaccords, citations, décision).
