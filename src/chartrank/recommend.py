@@ -4,11 +4,10 @@ Version 1.2 (prototype): catalog only. Guard rules (log scale, top N...) and
 explanations ("good for / avoid if") come in tasks 2.4 and 2.5.
 """
 
-import pandas as pd
-
-from chartrank._validation import check_choice, check_dataframe
+from chartrank._validation import check_choice
 from chartrank.catalog import INTENTS, candidates, plot_type, possible_intents
-from chartrank.profile import detect_type
+from chartrank.data import DataSource, load
+from chartrank.profile import ColumnProfile, Profile, profile
 from chartrank.spec import ChartSpec
 
 #: Plain-English names of the semantic types that can never be drawn.
@@ -20,11 +19,12 @@ _NOT_DRAWABLE = {
 }
 
 
-def recommend(df: pd.DataFrame, x: str, y: str, intent: str) -> list[ChartSpec]:
+def recommend(data: DataSource, x: str, y: str, intent: str) -> list[ChartSpec]:
     """Propose charts for two columns and an intent, the best one first.
 
     Args:
-        df: The data. It is never modified.
+        data: A DataFrame (never modified), or the path of a CSV, Excel or
+            Parquet file.
         x: First column.
         y: Second column. If the catalog only knows the reverse order
             (e.g. ``x="Fare", y="Pclass"`` for ``compare``), the two columns
@@ -46,7 +46,20 @@ def recommend(df: pd.DataFrame, x: str, y: str, intent: str) -> list[ChartSpec]:
         >>> [spec.kind for spec in recommend(df, "Pclass", "Fare", "compare")]
         ['box', 'violin', 'bar_median', 'strip']
     """  # noqa: E501
-    check_dataframe(df, "recommend")
+    specs, _ = recommend_with_profile(data, x, y, intent, function="recommend")
+    return specs
+
+
+def recommend_with_profile(
+    data: DataSource, x: str, y: str, intent: str, function: str = "recommend"
+) -> tuple[list[ChartSpec], Profile]:
+    """Like ``recommend``, and also return the profile of the two columns.
+
+    The profile's ``data`` holds the columns as ChartRank reads them (e.g.
+    text such as "1 200,50" converted to numbers): that is what the charts
+    must be drawn from.
+    """
+    df = load(data, function)
     check_choice(x, df.columns, "column")
     check_choice(y, df.columns, "column")
     check_choice(intent, INTENTS, "intent")
@@ -56,8 +69,9 @@ def recommend(df: pd.DataFrame, x: str, y: str, intent: str) -> list[ChartSpec]:
             "or use a one-variable chart (coming in a later version)."
         )
 
-    type_x = _plot_type_of(df, x)
-    type_y = _plot_type_of(df, y)
+    columns = profile(df[[x, y]])
+    type_x = _plot_type_of(columns[x])
+    type_y = _plot_type_of(columns[y])
 
     kinds = candidates(type_x, type_y, intent)
     if not kinds:
@@ -68,22 +82,21 @@ def recommend(df: pd.DataFrame, x: str, y: str, intent: str) -> list[ChartSpec]:
     if not kinds:
         raise ValueError(_impossible_intent_message(x, y, type_x, type_y, intent))
 
-    return [
+    specs = [
         ChartSpec(kind=kind, x=x, y=y, intent=intent, rank=rank)
         for rank, kind in enumerate(kinds, start=1)
     ]
+    return specs, columns
 
 
-def _plot_type_of(df: pd.DataFrame, column: str) -> str:
+def _plot_type_of(column: ColumnProfile) -> str:
     """Plot type of one column, or a clear error if it cannot be drawn."""
-    series = df[column]
-    semantic_type = detect_type(series)
-    result = plot_type(semantic_type, series.nunique())
+    result = plot_type(column.type, column.distinct)
     if result is None:
         raise ValueError(
-            f"Column '{column}' is {_NOT_DRAWABLE[semantic_type]} and cannot be "
-            "drawn. Choose another column, or force its type in a later version "
-            "(types= or a data dictionary)."
+            f"Column '{column.name}' is {_NOT_DRAWABLE[column.type]} and cannot "
+            "be drawn. Choose another column, or force its type in a later "
+            "version (types= or a data dictionary)."
         )
     return result
 

@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `profile()`, `suggest()` and `recommend()` accept the path of a CSV, Excel or
+  Parquet file as well as a DataFrame. CSV separator (`,` or `;`) and encoding
+  (UTF-8 or Windows-1252) are detected. New extras: `[excel]`, `[parquet]`.
+- Text columns holding numbers ("1 200,50", "1,200.50"), dates ("14/12/2026")
+  or yes/no answers ("Oui"/"Non", "Yes"/"No") are read as such when at least
+  95 % of their values can be read; the user's data is never modified.
+- New profile indicators: share of extreme values (1.5 × IQR rule), most
+  frequent value and its share, and a note on how each column was read.
+- `profile(types=...)` forces a column's type; `profile(thresholds=...)`
+  changes detection thresholds. Unknown names get a "Did you mean" suggestion.
+
 - `profile(df)` now reports the semantic type of each column (`id`, `boolean`,
   `date`, `ordinal`, `discrete`, `continuous`, `category`, `high_cardinality`,
   `text`, `empty`, `constant`) and the skewness of numeric columns.
@@ -35,6 +46,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `profile()` returns a `Profile` object instead of a DataFrame: `p["Fare"]`
+  gives a `ColumnProfile`, `p.to_frame()` the table (one row per column); in
+  notebooks it is still displayed as a table.
 - Chart kind `hexbin` renamed `density_heatmap` (Plotly has no native
   hexbin); numeric × boolean overlaid histograms renamed `histogram_by_class`.
 - Median bars show the interquartile range (no random resampling).
