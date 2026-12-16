@@ -1,12 +1,13 @@
 """Recommender: from two columns and an intent to a ranked list of charts.
 
-Version 1.2 (prototype): catalog only. Guard rules (log scale, top N...) and
+Catalog only for now. Guard rules (log scale, top N...) and
 explanations ("good for / avoid if") come in tasks 2.4 and 2.5.
 """
 
 from chartrank._validation import check_choice
 from chartrank.catalog import INTENTS, candidates, plot_type, possible_intents
 from chartrank.data import DataSource, load
+from chartrank.dictionary import DictionarySource, load_dictionary
 from chartrank.profile import ColumnProfile, Profile, profile
 from chartrank.spec import ChartSpec
 
@@ -19,7 +20,14 @@ _NOT_DRAWABLE = {
 }
 
 
-def recommend(data: DataSource, x: str, y: str, intent: str) -> list[ChartSpec]:
+def recommend(
+    data: DataSource,
+    x: str,
+    y: str,
+    intent: str,
+    *,
+    dictionary: DictionarySource = None,
+) -> list[ChartSpec]:
     """Propose charts for two columns and an intent, the best one first.
 
     Args:
@@ -30,13 +38,16 @@ def recommend(data: DataSource, x: str, y: str, intent: str) -> list[ChartSpec]:
             (e.g. ``x="Fare", y="Pclass"`` for ``compare``), the two columns
             are swapped so that the category is on the x axis.
         intent: One of ``INTENTS``.
+        dictionary: Optional data dictionary (YAML path or dict): types,
+            order, roles... (see ``chartrank.dictionary``).
 
     Returns:
         Between 1 and 5 ``ChartSpec``, ranked from 1 (★) onwards.
 
     Raises:
-        TypeError: If ``df`` is not a DataFrame.
-        ValueError: Unknown column or intent, column that cannot be drawn,
+        TypeError: If ``data`` is neither a DataFrame nor a path.
+        ValueError: Unknown column or intent, column that cannot be drawn
+            or marked ``role: ignore`` in the dictionary,
             or intent impossible for these columns (the message lists the
             possible intents).
 
@@ -46,12 +57,19 @@ def recommend(data: DataSource, x: str, y: str, intent: str) -> list[ChartSpec]:
         >>> [spec.kind for spec in recommend(df, "Pclass", "Fare", "compare")]
         ['box', 'violin', 'bar_median', 'strip']
     """  # noqa: E501
-    specs, _ = recommend_with_profile(data, x, y, intent, function="recommend")
+    specs, _ = recommend_with_profile(
+        data, x, y, intent, function="recommend", dictionary=dictionary
+    )
     return specs
 
 
 def recommend_with_profile(
-    data: DataSource, x: str, y: str, intent: str, function: str = "recommend"
+    data: DataSource,
+    x: str,
+    y: str,
+    intent: str,
+    function: str = "recommend",
+    dictionary: DictionarySource = None,
 ) -> tuple[list[ChartSpec], Profile]:
     """Like ``recommend``, and also return the profile of the two columns.
 
@@ -69,7 +87,15 @@ def recommend_with_profile(
             "or use a one-variable chart (coming in a later version)."
         )
 
-    columns = profile(df[[x, y]])
+    known = load_dictionary(dictionary)
+    known.check_columns(df.columns)  # whole data: a typo anywhere is reported
+    for name in (x, y):
+        if known[name].role == "ignore":
+            raise ValueError(
+                f"Column '{name}' is marked 'role: ignore' in the data "
+                "dictionary. Choose another column, or remove that role."
+            )
+    columns = profile(df[[x, y]], dictionary=known.restrict([x, y]))
     type_x = _plot_type_of(columns[x])
     type_y = _plot_type_of(columns[y])
 
@@ -95,8 +121,8 @@ def _plot_type_of(column: ColumnProfile) -> str:
     if result is None:
         raise ValueError(
             f"Column '{column.name}' is {_NOT_DRAWABLE[column.type]} and cannot "
-            "be drawn. Choose another column, or force its type in a later "
-            "version (types= or a data dictionary)."
+            "be drawn. Choose another column, or set its type in a data "
+            "dictionary (dictionary=)."
         )
     return result
 

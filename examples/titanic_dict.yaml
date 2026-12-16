@@ -1,0 +1,30 @@
+# Data dictionary for the Kaggle Titanic training set (tests/data/titanic.csv).
+#
+#   import chartrank as cr
+#   cr.profile("titanic.csv", dictionary="titanic_dict.yaml")
+#   cr.suggest(df, x="Pclass", y="Fare", intent="compare", dictionary="titanic_dict.yaml")
+#
+# Every column and every key is optional. Keys: description, unit, type,
+# order, labels, role (id or ignore).
+
+columns:
+  PassengerId: {role: id}
+  Survived:
+    description: Survived
+    labels: {0: "No", 1: "Yes"}
+  Pclass:
+    description: Ticket class
+    type: ordinal
+    order: [1, 2, 3]
+    labels: {1: 1st, 2: 2nd, 3: 3rd}
+  Name: {role: ignore}
+  Sex: {description: Sex}
+  Age: {description: Age, unit: years}
+  SibSp: {description: Siblings and spouses aboard}
+  Parch: {description: Parents and children aboard}
+  Ticket: {role: ignore}
+  Fare: {description: Ticket price, unit: "£"}
+  Cabin: {description: Cabin number}
+  Embarked:
+    description: Port of embarkation
+    labels: {C: Cherbourg, Q: Queenstown, S: Southampton}

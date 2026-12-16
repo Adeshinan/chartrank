@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Data dictionary (`dictionary=` in `profile()`, `suggest()` and
+  `recommend()`): a YAML file or a dict with a `columns` section giving, per
+  column, `description`, `unit`, `type`, `order`, `labels` and `role` (`id` or
+  `ignore`). It is checked with clear messages (unknown key, type or role,
+  column absent from the data with a "Did you mean" suggestion, `order` that
+  misses values). Type priority: `types=` > dictionary > detection. New
+  `Dictionary` and `ColumnInfo` classes, `Profile.dictionary`, and an example
+  in `examples/titanic_dict.yaml`.
 - `profile()`, `suggest()` and `recommend()` accept the path of a CSV, Excel or
   Parquet file as well as a DataFrame. CSV separator (`,` or `;`) and encoding
   (UTF-8 or Windows-1252) are detected. New extras: `[excel]`, `[parquet]`.
