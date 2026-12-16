@@ -13,23 +13,25 @@ import numpy as np
 import pandas as pd
 
 from chartrank._parse import NOTES, interpret
+from chartrank._types import FORCEABLE_TYPES, SEMANTIC_TYPES
 from chartrank._validation import check_choice
 from chartrank.data import DataSource, load
-
-#: Semantic types that ``detect_type`` can return.
-SEMANTIC_TYPES = (
-    "id",
-    "boolean",
-    "date",
-    "ordinal",
-    "discrete",
-    "continuous",
-    "category",
-    "high_cardinality",
-    "text",
-    "empty",
-    "constant",
+from chartrank.dictionary import (
+    ColumnInfo,
+    Dictionary,
+    DictionarySource,
+    load_dictionary,
 )
+
+__all__ = [
+    "FORCEABLE_TYPES",
+    "SEMANTIC_TYPES",
+    "THRESHOLDS",
+    "ColumnProfile",
+    "Profile",
+    "detect_type",
+    "profile",
+]
 
 #: Detection thresholds (EF-04). Change them with ``detect_type(..., thresholds=)``.
 THRESHOLDS: dict[str, float] = {
@@ -45,9 +47,6 @@ THRESHOLDS: dict[str, float] = {
     # share of its values can be read that way.
     "parse_min_share": 0.95,
 }
-
-#: Types a user can force with ``types=`` (the others are found, not chosen).
-FORCEABLE_TYPES = tuple(t for t in SEMANTIC_TYPES if t not in ("empty", "constant"))
 
 #: Types whose skewness and extreme values are computed.
 _NUMERIC_TYPES = ("continuous", "discrete")
@@ -183,11 +182,18 @@ class Profile:
         "outliers", "top", "top_share", "note",
     )  # fmt: skip
 
-    def __init__(self, columns: list[ColumnProfile], data: pd.DataFrame) -> None:
+    def __init__(
+        self,
+        columns: list[ColumnProfile],
+        data: pd.DataFrame,
+        dictionary: Dictionary | None = None,
+    ) -> None:
         self._columns = {column.name: column for column in columns}
         #: The data as ChartRank reads it: text holding numbers, dates or
         #: yes/no converted. A new DataFrame; the user's data is untouched.
         self.data = data
+        #: The data dictionary used (empty if none): units, order, labels...
+        self.dictionary = dictionary if dictionary is not None else Dictionary()
 
     def __getitem__(self, name: str) -> ColumnProfile:
         check_choice(name, self._columns, "column")
@@ -219,6 +225,7 @@ class Profile:
 def profile(
     data: DataSource,
     *,
+    dictionary: DictionarySource = None,
     types: Mapping[str, str] | None = None,
     thresholds: Mapping[str, float] | None = None,
 ) -> Profile:
@@ -228,21 +235,29 @@ def profile(
     answers ("Oui"/"Non") are read as such, on a copy: the user's data is
     never modified.
 
+    The type of a column comes from, by priority: ``types=``, then the data
+    dictionary (its ``type``, else ``role: id``, else an ``order`` that makes
+    it ordinal), then the automatic detection.
+
     Args:
         data: A DataFrame, or the path of a CSV, Excel or Parquet file.
+        dictionary: A data dictionary: the path of a YAML file or a dict with
+            a ``columns`` section (see ``chartrank.dictionary``).
         types: Force the semantic type of some columns, e.g.
             ``{"Pclass": "ordinal"}``, when the detection is wrong.
         thresholds: Change some detection thresholds, e.g.
             ``{"category_max_distinct": 30}`` (see ``THRESHOLDS``).
 
     Returns:
-        A ``Profile``: ``p["Fare"]``, ``p.to_frame()``, shown as a table in
-        notebooks.
+        A ``Profile``: ``p["Fare"]``, ``p.to_frame()``, ``p.dictionary``,
+        shown as a table in notebooks.
 
     Raises:
         TypeError: If ``data`` is neither a DataFrame nor a path.
-        ValueError: Unknown column in ``types``, unknown type or threshold
-            (the message suggests the closest name).
+        FileNotFoundError: If a file (data or dictionary) does not exist.
+        ValueError: Unknown column in ``types`` or in the dictionary, unknown
+            type or threshold (the message suggests the closest name), invalid
+            dictionary, or an ``order`` that misses some values of the data.
 
     Example:
         >>> import pandas as pd
@@ -251,6 +266,8 @@ def profile(
         ('continuous', 'numbers stored as text')
     """
     df = load(data, "profile")
+    known = load_dictionary(dictionary)
+    known.check_columns(df.columns)
     forced = dict(types or {})
     for column, semantic_type in forced.items():
         check_choice(column, df.columns, "column")
@@ -268,15 +285,62 @@ def profile(
         series, parsed_as = interpret(original, t["parse_min_share"])
         if parsed_as is not None:
             converted[name] = series
-        semantic_type = forced.get(name) or detect_type(series, t)
+        info = known[name]
+        _check_order(name, series, info.order)
+        from_dictionary = _dictionary_type(info)
         notes = [NOTES[parsed_as]] if parsed_as else []
         if name in forced:
+            semantic_type = forced[name]
             notes.append("type forced")
+        elif from_dictionary:
+            semantic_type = from_dictionary
+            notes.append("type from dictionary")
+        else:
+            semantic_type = detect_type(series, t)
+        if info.role == "ignore":
+            notes.append("ignored (dictionary)")
         columns.append(
             _describe(str(name), series, semantic_type, str(original.dtype), n_rows)
         )
         columns[-1] = replace(columns[-1], note=", ".join(notes))
-    return Profile(columns, df.assign(**converted) if converted else df)
+    data_read = df.assign(**converted) if converted else df
+    return Profile(columns, data_read, known.restrict(df.columns))
+
+
+def _dictionary_type(info: ColumnInfo) -> str:
+    """Type set by the dictionary, or "" if it sets none.
+
+    An explicit ``type`` wins; ``role: id`` means an identifier; an ``order``
+    alone means the categories are ordered (ordinal).
+    """
+    if info.type:
+        return info.type
+    if info.role == "id":
+        return "id"
+    if info.order:
+        return "ordinal"
+    return ""
+
+
+def _check_order(name: str, series: "pd.Series[Any]", order: tuple[Any, ...]) -> None:
+    """Raise ValueError if the data holds values that ``order`` forgets."""
+    if not order:
+        return
+    allowed = set(order)
+    forgotten = [value for value in series.dropna().unique() if value not in allowed]
+    if forgotten:
+        shown = ", ".join(repr(_plain(v)) for v in sorted(forgotten, key=str)[:5])
+        raise ValueError(
+            f"Column '{name}': the 'order' of the data dictionary "
+            f"{list(order)} misses {len(forgotten)} value(s) of the data: "
+            f"{shown}. Add them to 'order' (check that numbers are not "
+            "written as text, e.g. 1 and not '1')."
+        )
+
+
+def _plain(value: Any) -> Any:
+    """numpy scalar -> Python value, for readable messages (np.int64(3) -> 3)."""
+    return value.item() if isinstance(value, np.generic) else value
 
 
 def _describe(

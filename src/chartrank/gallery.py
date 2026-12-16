@@ -13,6 +13,7 @@ from typing import Any
 import pandas as pd
 
 from chartrank.data import DataSource
+from chartrank.dictionary import DictionarySource
 from chartrank.recommend import recommend_with_profile
 from chartrank.render.plotly import chart_title, render
 from chartrank.spec import ChartSpec
@@ -118,7 +119,14 @@ class Gallery:
         )
 
 
-def suggest(data: DataSource, x: str, y: str, intent: str) -> Gallery:
+def suggest(
+    data: DataSource,
+    x: str,
+    y: str,
+    intent: str,
+    *,
+    dictionary: DictionarySource = None,
+) -> Gallery:
     """Propose 1 to 5 charts for two columns and an intent, the best one first.
 
     Args:
@@ -129,15 +137,19 @@ def suggest(data: DataSource, x: str, y: str, intent: str) -> Gallery:
         y: Second column.
         intent: ``"distribution"``, ``"compare"``, ``"relationship"``,
             ``"composition"`` or ``"trend"``.
+        dictionary: Optional data dictionary: the path of a YAML file or a
+            dict with a ``columns`` section (types, order, units, roles).
 
     Returns:
         A ``Gallery``: ``g.show()``, ``g.best``, ``g[i]``, ``g[i].figure``.
 
     Raises:
-        TypeError: If ``df`` is not a DataFrame.
-        ValueError: Unknown column or intent, or impossible intent (the
-            message lists the possible ones).
+        TypeError: If ``data`` is neither a DataFrame nor a path.
+        ValueError: Unknown column or intent, impossible intent (the
+            message lists the possible ones), or invalid dictionary.
     """
-    specs, columns = recommend_with_profile(data, x, y, intent, function="suggest")
+    specs, columns = recommend_with_profile(
+        data, x, y, intent, function="suggest", dictionary=dictionary
+    )
     # draw from the data as ChartRank reads it ("1 200,50" -> 1200.5)
     return Gallery([Chart(spec, columns.data) for spec in specs])

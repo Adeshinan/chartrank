@@ -83,7 +83,7 @@ Les exigences EF-xx / ENF-xx sont dans `docs/spec/cahier_des_charges.md`.
 
 ## Phase 2 · Cœur (16–22 déc. + 2–3 janv.)
 
-### [ ] 2.1 · Profil complet — 16–17 déc.
+### [x] 2.1 · Profil complet — 16–17 déc.
 - **Branche** : `feat/profile-full` · **Mode** : guide · **Exigences** : EF-01 à EF-06
 - **Notions** : lecture CSV/Excel/Parquet, règle 1,5 × IQR pour les valeurs extrêmes, `difflib.get_close_matches`, mesure de performance.
 - **Attendu** : entrées DataFrame ou chemin ; indicateurs (manquants, distincts, asymétrie, extrêmes, catégorie dominante) ; `thresholds=` ; `types=` avec erreur claire ; objet `Profile` avec `.to_frame()`.

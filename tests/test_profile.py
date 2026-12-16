@@ -311,9 +311,12 @@ def test_100_000_rows_are_profiled_quickly() -> None:
             "day": pd.date_range("2020-01-01", periods=n, freq="min"),
         }
     )
-    start = time.perf_counter()
-    p = cr.profile(big)
-    elapsed = time.perf_counter() - start
+    timings = []
+    for _ in range(2):  # best of 2: a busy machine should not fail the test
+        start = time.perf_counter()
+        p = cr.profile(big)
+        timings.append(time.perf_counter() - start)
+    elapsed = min(timings)
     assert p["price_text"].type == "continuous"
     # target: under 1 s on a laptop; CI machines are slower, hence 3 s here
     assert elapsed < 3.0, f"profile() took {elapsed:.2f} s on 100,000 rows"
