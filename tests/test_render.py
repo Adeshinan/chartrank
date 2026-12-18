@@ -23,12 +23,30 @@ def mixed() -> pd.DataFrame:
             "other": 5 + (i % 5) * 1.5 - i * 0.1,
             "flag": (i % 4 == 0).astype(int),
             "day": pd.date_range("2026-09-01", periods=n, freq="D"),
+            # 15 categories of different sizes, for the top 10 bars
+            "many": [f"c{k:02d}" for k in np.where(i < 45, i % 15, 0)],
         }
     )
 
 
 # Columns to use for each kind (x, y), following the catalog rows.
-COLUMNS = {
+COLUMNS: dict[str, tuple[str, str | None]] = {
+    # one variable (section 6.1)
+    "histogram": ("value", None),
+    "box_single": ("value", None),
+    "violin_single": ("value", None),
+    "density": ("value", None),
+    "ecdf": ("value", None),
+    "bar_sorted": ("group", None),
+    "bar_100": ("group", None),
+    "donut": ("group", None),
+    "bar_top": ("many", None),
+    "treemap": ("many", None),
+    "bar_ordered": ("group", None),
+    "bar_cumulative": ("group", None),
+    "count_line": ("day", None),
+    "count_bar_period": ("day", None),
+    # two variables (section 6.2)
     "box": ("group", "value"),
     "violin": ("group", "value"),
     "bar_median": ("group", "value"),
@@ -112,6 +130,60 @@ def test_density_skips_groups_too_small(mixed: pd.DataFrame) -> None:
     spec = ChartSpec(kind="density_by_group", x="group", y="value", intent="d")
     figure = render(spec, tiny)
     assert [trace.name for trace in figure.data] == ["A", "B", "C"]
+
+
+def test_bar_sorted_puts_the_most_frequent_first(titanic: pd.DataFrame) -> None:
+    figure = render(
+        ChartSpec(kind="bar_sorted", x="Embarked", y=None, intent="d"), titanic
+    )
+    assert list(figure.data[0].x) == ["S", "C", "Q"]
+    assert list(figure.data[0].y) == [644, 168, 77]  # 2 missing ports left out
+
+
+def test_bar_100_shares_add_up_to_100(mixed: pd.DataFrame) -> None:
+    figure = render(ChartSpec(kind="bar_100", x="channel", y=None, intent="c"), mixed)
+    assert sum(trace.x[0] for trace in figure.data) == pytest.approx(100)
+    assert list(figure.layout.xaxis.range) == [0, 100]
+
+
+def test_donut_has_a_hole_and_one_slice_per_value(titanic: pd.DataFrame) -> None:
+    figure = render(ChartSpec(kind="donut", x="Sex", y=None, intent="c"), titanic)
+    assert figure.data[0].hole == 0.5
+    assert list(figure.data[0].labels) == ["male", "female"]
+
+
+def test_bar_top_keeps_10_bars_and_sums_the_rest(mixed: pd.DataFrame) -> None:
+    figure = render(ChartSpec(kind="bar_top", x="many", y=None, intent="d"), mixed)
+    labels = list(figure.data[0].y)
+    assert len(labels) == 11
+    assert labels[-1].startswith("Other (")
+    assert sum(figure.data[0].x) == len(mixed)
+
+
+def test_bar_top_without_rest_has_no_other(mixed: pd.DataFrame) -> None:
+    figure = render(ChartSpec(kind="bar_top", x="group", y=None, intent="d"), mixed)
+    assert not any(label.startswith("Other") for label in figure.data[0].y)
+
+
+def test_ordered_bars_follow_the_values(titanic: pd.DataFrame) -> None:
+    spec = ChartSpec(kind="bar_ordered", x="Pclass", y=None, intent="d")
+    assert list(render(spec, titanic).data[0].x) == ["1", "2", "3"]
+    cumulative = render(
+        ChartSpec(kind="bar_cumulative", x="Pclass", y=None, intent="d"), titanic
+    )
+    assert cumulative.data[0].y[-1] == pytest.approx(100)
+
+
+def test_count_per_period_counts_every_row(mixed: pd.DataFrame) -> None:
+    figure = render(
+        ChartSpec(kind="count_bar_period", x="day", y=None, intent="t"), mixed
+    )
+    assert sum(figure.data[0].y) == len(mixed)
+
+
+def test_title_of_a_one_variable_chart() -> None:
+    spec = ChartSpec(kind="histogram", x="Fare", y=None, intent="d", rank=1)
+    assert chart_title(spec) == "★ Histogram: Fare"
 
 
 def test_title_has_a_star_only_for_the_best() -> None:

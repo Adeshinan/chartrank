@@ -53,14 +53,18 @@ class Chart:
 
 
 class Gallery:
-    """The charts proposed for a pair of columns, the recommended one (★) first.
+    """The charts proposed for one or two columns, the recommended one (★) first.
 
     Use ``g.best`` (or ``g[0]``) for the recommendation, ``g[i]`` for another
     proposal, ``len(g)`` for their number and ``g.show()`` to see them all.
+    When ``suggest()`` was called without an intent, the charts are grouped by
+    intent and each group gets a title.
     """
 
-    def __init__(self, charts: list[Chart]) -> None:
+    def __init__(self, charts: list[Chart], grouped: bool = False) -> None:
         self._charts = charts
+        #: True when the charts are grouped by intent (no intent was given).
+        self.grouped = grouped
 
     @property
     def best(self) -> Chart:
@@ -78,8 +82,18 @@ class Gallery:
 
     def __repr__(self) -> str:
         lines = [f"Gallery of {len(self)} charts:"]
-        lines += [f"  [{i}] {chart.title}" for i, chart in enumerate(self)]
+        for i, chart in enumerate(self):
+            if self._starts_group(i):
+                lines.append(f"  {chart.spec.intent}:")
+            indent = "    " if self.grouped else "  "
+            lines.append(f"{indent}[{i}] {chart.title}")
         return "\n".join(lines)
+
+    def _starts_group(self, i: int) -> bool:
+        """True if chart ``i`` is the first of its intent (grouped galleries)."""
+        if not self.grouped:
+            return False
+        return i == 0 or self[i].spec.intent != self[i - 1].spec.intent
 
     def show(self) -> None:
         """Display all the charts as a grid (two per row).
@@ -100,6 +114,12 @@ class Gallery:
         """HTML grid used by notebooks to display the gallery."""
         cells = []
         for i, chart in enumerate(self):
+            if self._starts_group(i):
+                # a title across the whole row: "distribution", "composition"...
+                cells.append(
+                    '<div style="grid-column:1/-1;font:700 16px sans-serif;'
+                    f'margin:8px 4px 0">{html.escape(chart.spec.intent)}</div>'
+                )
             figure_html = chart.figure.to_html(
                 full_html=False,
                 # embed plotly.js once (no network call), then reuse it
@@ -122,21 +142,22 @@ class Gallery:
 def suggest(
     data: DataSource,
     x: str,
-    y: str,
-    intent: str,
+    y: str | None = None,
+    intent: str | None = None,
     *,
     dictionary: DictionarySource = None,
 ) -> Gallery:
-    """Propose 1 to 5 charts for two columns and an intent, the best one first.
+    """Propose 1 to 5 charts for one or two columns, the best one first.
 
     Args:
         data: A DataFrame (never modified), or the path of a CSV, Excel or
             Parquet file. Text columns holding numbers, dates or yes/no
             answers are read as such.
         x: First column.
-        y: Second column.
+        y: Second column, or None to look at ``x`` alone.
         intent: ``"distribution"``, ``"compare"``, ``"relationship"``,
-            ``"composition"`` or ``"trend"``.
+            ``"composition"`` or ``"trend"``. Without an intent, the charts
+            are grouped by intent, at most 2 per intent.
         dictionary: Optional data dictionary: the path of a YAML file or a
             dict with a ``columns`` section (types, order, units, roles).
 
@@ -152,4 +173,5 @@ def suggest(
         data, x, y, intent, function="suggest", dictionary=dictionary
     )
     # draw from the data as ChartRank reads it ("1 200,50" -> 1200.5)
-    return Gallery([Chart(spec, columns.data) for spec in specs])
+    charts = [Chart(spec, columns.data) for spec in specs]
+    return Gallery(charts, grouped=intent is None)
