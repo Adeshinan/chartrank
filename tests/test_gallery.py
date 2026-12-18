@@ -82,3 +82,42 @@ def test_suggest_does_not_modify_the_data(titanic: pd.DataFrame) -> None:
     for chart in gallery:
         chart.figure  # noqa: B018 - draw every figure
     pd.testing.assert_frame_equal(titanic, before)
+
+
+# ---------------------------------------------------------------------------
+# One variable, and no intent (EF-21, EF-24)
+# ---------------------------------------------------------------------------
+
+
+def test_suggest_one_variable(titanic: pd.DataFrame) -> None:
+    g = cr.suggest(titanic, "Fare", intent="distribution")
+    assert g.best.spec.kind == "histogram"
+    assert repr(g.best) == "Chart(★ Histogram: Fare)"
+    assert not g.grouped
+
+
+def test_suggest_without_intent_groups_the_charts(titanic: pd.DataFrame) -> None:
+    g = cr.suggest(titanic, "Sex")
+    assert g.grouped
+    assert repr(g).splitlines() == [
+        "Gallery of 3 charts:",
+        "  distribution:",
+        "    [0] ★ Bars (counts, sorted): Sex",
+        "    [1] 100 % bar: Sex",
+        "  composition:",
+        "    [2] Donut: Sex",
+    ]
+
+
+def test_grouped_html_has_a_title_per_intent(titanic: pd.DataFrame) -> None:
+    html = cr.suggest(titanic, "Sex")._repr_html_()
+    assert html.count("grid-column:1/-1") == 2
+    assert ">distribution</div>" in html
+    assert ">composition</div>" in html
+    assert html.count("plotly-graph-div") == 3
+
+
+def test_every_one_variable_chart_draws(titanic: pd.DataFrame) -> None:
+    for column in ["Fare", "Sex", "Survived", "Cabin", "Pclass"]:
+        for chart in cr.suggest(titanic, column):
+            assert isinstance(chart.figure, go.Figure)

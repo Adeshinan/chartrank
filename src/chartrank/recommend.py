@@ -1,15 +1,25 @@
-"""Recommender: from two columns and an intent to a ranked list of charts.
+"""Recommender: from one or two columns (and an intent) to a ranked list of charts.
 
-Catalog only for now. Guard rules (log scale, top N...) and
-explanations ("good for / avoid if") come in tasks 2.4 and 2.5.
+Catalog only for now. Guard rules (log scale, top N...) and explanations
+("good for / avoid if") come in tasks 2.4 and 2.5.
 """
 
 from chartrank._validation import check_choice
-from chartrank.catalog import INTENTS, candidates, plot_type, possible_intents
+from chartrank.catalog import (
+    INTENTS,
+    MAX_PER_INTENT,
+    allowed,
+    candidates,
+    plot_type,
+    single_plot_type,
+)
 from chartrank.data import DataSource, load
 from chartrank.dictionary import DictionarySource, load_dictionary
 from chartrank.profile import ColumnProfile, Profile, profile
 from chartrank.spec import ChartSpec
+
+#: A gallery never shows more charts than this (EF-23).
+MAX_CHARTS = 5
 
 #: Plain-English names of the semantic types that can never be drawn.
 _NOT_DRAWABLE = {
@@ -23,21 +33,23 @@ _NOT_DRAWABLE = {
 def recommend(
     data: DataSource,
     x: str,
-    y: str,
-    intent: str,
+    y: str | None = None,
+    intent: str | None = None,
     *,
     dictionary: DictionarySource = None,
 ) -> list[ChartSpec]:
-    """Propose charts for two columns and an intent, the best one first.
+    """Propose charts for one or two columns, the best one first.
 
     Args:
         data: A DataFrame (never modified), or the path of a CSV, Excel or
             Parquet file.
         x: First column.
-        y: Second column. If the catalog only knows the reverse order
-            (e.g. ``x="Fare", y="Pclass"`` for ``compare``), the two columns
-            are swapped so that the category is on the x axis.
-        intent: One of ``INTENTS``.
+        y: Second column, or None for a one-variable chart. If the catalog
+            only knows the reverse order (e.g. ``x="Fare", y="Pclass"`` for
+            ``compare``), the two columns are swapped so that the category is
+            on the x axis.
+        intent: One of ``INTENTS``, or None: then the charts are grouped by
+            intent, at most 2 per intent (EF-24).
         dictionary: Optional data dictionary (YAML path or dict): types,
             order, roles... (see ``chartrank.dictionary``).
 
@@ -47,15 +59,16 @@ def recommend(
     Raises:
         TypeError: If ``data`` is neither a DataFrame nor a path.
         ValueError: Unknown column or intent, column that cannot be drawn
-            or marked ``role: ignore`` in the dictionary,
-            or intent impossible for these columns (the message lists the
-            possible intents).
+            or marked ``role: ignore`` in the dictionary, or intent impossible
+            for these columns (the message lists the possible intents).
 
     Example:
         >>> import pandas as pd
         >>> df = pd.DataFrame({"Pclass": [1, 2, 3, 3], "Fare": [80.0, 21.5, 7.9, 8.1]})
         >>> [spec.kind for spec in recommend(df, "Pclass", "Fare", "compare")]
         ['box', 'violin', 'bar_median', 'strip']
+        >>> [(s.intent, s.kind) for s in recommend(df, "Pclass")]
+        [('distribution', 'bar_sorted'), ('distribution', 'bar_100'), ('composition', 'donut')]
     """  # noqa: E501
     specs, _ = recommend_with_profile(
         data, x, y, intent, function="recommend", dictionary=dictionary
@@ -66,58 +79,107 @@ def recommend(
 def recommend_with_profile(
     data: DataSource,
     x: str,
-    y: str,
-    intent: str,
+    y: str | None = None,
+    intent: str | None = None,
     function: str = "recommend",
     dictionary: DictionarySource = None,
 ) -> tuple[list[ChartSpec], Profile]:
-    """Like ``recommend``, and also return the profile of the two columns.
+    """Like ``recommend``, and also return the profile of the columns used.
 
     The profile's ``data`` holds the columns as ChartRank reads them (e.g.
     text such as "1 200,50" converted to numbers): that is what the charts
     must be drawn from.
     """
     df = load(data, function)
-    check_choice(x, df.columns, "column")
-    check_choice(y, df.columns, "column")
-    check_choice(intent, INTENTS, "intent")
+    names = [x] if y is None else [x, y]
+    for name in names:
+        check_choice(name, df.columns, "column")
+    if intent is not None:
+        check_choice(intent, INTENTS, "intent")
     if x == y:
         raise ValueError(
-            f"x and y are both '{x}'. Choose two different columns, "
-            "or use a one-variable chart (coming in a later version)."
+            f"x and y are both '{x}'. Choose two different columns, or leave y "
+            "out for a one-variable chart."
         )
 
     known = load_dictionary(dictionary)
     known.check_columns(df.columns)  # whole data: a typo anywhere is reported
-    for name in (x, y):
+    for name in names:
         if known[name].role == "ignore":
             raise ValueError(
                 f"Column '{name}' is marked 'role: ignore' in the data "
                 "dictionary. Choose another column, or remove that role."
             )
-    columns = profile(df[[x, y]], dictionary=known.restrict([x, y]))
-    type_x = _plot_type_of(columns[x])
-    type_y = _plot_type_of(columns[y])
+    columns = profile(df[names], dictionary=known.restrict(names))
+    pair = _Pair(columns, x, y)
 
-    kinds = candidates(type_x, type_y, intent)
-    if not kinds:
-        # The catalog may only know the other order: put the columns back.
-        kinds = candidates(type_y, type_x, intent)
-        if kinds:
-            x, y = y, x
-    if not kinds:
-        raise ValueError(_impossible_intent_message(x, y, type_x, type_y, intent))
-
-    specs = [
-        ChartSpec(kind=kind, x=x, y=y, intent=intent, rank=rank)
-        for rank, kind in enumerate(kinds, start=1)
+    if intent is None:
+        specs = _grouped_by_intent(pair)
+    else:
+        kinds, x, y = pair.lookup(intent)
+        if not kinds:
+            raise ValueError(_impossible_intent_message(pair, intent))
+        specs = [ChartSpec(kind=kind, x=x, y=y, intent=intent) for kind in kinds]
+    ranked = [
+        spec.with_rank(rank) for rank, spec in enumerate(specs[:MAX_CHARTS], start=1)
     ]
-    return specs, columns
+    return ranked, columns
 
 
-def _plot_type_of(column: ColumnProfile) -> str:
+class _Pair:
+    """The plot types of the column(s), and the catalog lookups on them."""
+
+    def __init__(self, columns: Profile, x: str, y: str | None) -> None:
+        self.x, self.y = x, y
+        self.distinct = {c.name: c.distinct for c in columns}
+        if y is None:
+            self.type_x = _plot_type_of(columns[x], single=True)
+            self.type_y: str | None = None
+        else:
+            self.type_x = _plot_type_of(columns[x])
+            self.type_y = _plot_type_of(columns[y])
+
+    def lookup(self, intent: str) -> tuple[list[str], str, str | None]:
+        """Chart kinds for an intent, and the (x, y) order they need.
+
+        The catalog may only know the other order (numbers on x, categories
+        on y): then x and y are swapped. Charts that would mislead with this
+        data (a donut with too many slices) are left out.
+        """
+        x, y = self.x, self.y
+        kinds = candidates(self.type_x, self.type_y, intent)
+        if not kinds and self.type_y is not None and y is not None:
+            kinds = candidates(self.type_y, self.type_x, intent)
+            x, y = y, x
+        return [k for k in kinds if allowed(k, self.distinct[x])], x, y
+
+    def possible_intents(self) -> list[str]:
+        return [intent for intent in INTENTS if self.lookup(intent)[0]]
+
+
+def _grouped_by_intent(pair: _Pair) -> list[ChartSpec]:
+    """No intent given (EF-24): the first charts of each possible intent.
+
+    At most ``MAX_PER_INTENT`` per intent, in the order of ``INTENTS``; a
+    chart already shown for an earlier intent is not repeated.
+    """
+    intents = pair.possible_intents()
+    if not intents:
+        raise ValueError(_impossible_intent_message(pair, None))
+    specs: list[ChartSpec] = []
+    shown: set[str] = set()
+    for intent in intents:
+        kinds, x, y = pair.lookup(intent)
+        new = [kind for kind in kinds if kind not in shown][:MAX_PER_INTENT]
+        shown.update(new)
+        specs += [ChartSpec(kind=kind, x=x, y=y, intent=intent) for kind in new]
+    return specs
+
+
+def _plot_type_of(column: ColumnProfile, single: bool = False) -> str:
     """Plot type of one column, or a clear error if it cannot be drawn."""
-    result = plot_type(column.type, column.distinct)
+    convert = single_plot_type if single else plot_type
+    result = convert(column.type, column.distinct)
     if result is None:
         raise ValueError(
             f"Column '{column.name}' is {_NOT_DRAWABLE[column.type]} and cannot "
@@ -127,17 +189,16 @@ def _plot_type_of(column: ColumnProfile) -> str:
     return result
 
 
-def _impossible_intent_message(
-    x: str, y: str, type_x: str, type_y: str, intent: str
-) -> str:
+def _impossible_intent_message(pair: _Pair, intent: str | None) -> str:
     """Error message for EF-25: say which intents would work instead."""
-    possible = possible_intents(type_x, type_y) or possible_intents(type_y, type_x)
-    start = (
-        f"No chart for intent '{intent}' with '{x}' ({type_x}) and '{y}' ({type_y})."
-    )
+    if pair.y is None:
+        what = f"'{pair.x}' ({pair.type_x})"
+    else:
+        what = f"'{pair.x}' ({pair.type_x}) and '{pair.y}' ({pair.type_y})"
+    possible = pair.possible_intents()
+    start = f"No chart for intent '{intent}' with {what}." if intent else ""
     if possible:
         return f"{start} Possible intents for these columns: {', '.join(possible)}."
     return (
-        f"{start} No chart is available for this pair of columns in this version. "
-        "Try another pair of columns."
-    )
+        f"{start} No chart is available for {what} in this version. Try other columns."
+    ).strip()

@@ -138,3 +138,122 @@ def test_no_intent_at_all(titanic: pd.DataFrame) -> None:
 def test_rejects_non_dataframe() -> None:
     with pytest.raises(TypeError, match="expects a pandas DataFrame"):
         recommend([1, 2], "a", "b", "compare")  # type: ignore[arg-type]
+
+
+# ---------------------------------------------------------------------------
+# One variable (section 6.1, EF-21)
+# ---------------------------------------------------------------------------
+
+
+def test_one_number_distribution(titanic: pd.DataFrame) -> None:
+    specs = recommend(titanic, "Fare", intent="distribution")
+    assert kinds(specs) == [
+        "histogram",
+        "box_single",
+        "violin_single",
+        "density",
+        "ecdf",
+    ]
+    assert all(spec.y is None for spec in specs)
+    assert specs[0].is_best
+
+
+def test_one_category_composition_offers_a_donut(titanic: pd.DataFrame) -> None:
+    specs = recommend(titanic, "Embarked", intent="composition")
+    assert kinds(specs) == ["bar_sorted", "bar_100", "donut"]
+
+
+def test_no_donut_above_5_slices() -> None:
+    df = pd.DataFrame({"fruit": list("abcdef") * 5})
+    assert "donut" not in kinds(recommend(df, "fruit", intent="composition"))
+
+
+def test_many_categories_alone_give_top_10_bars(titanic: pd.DataFrame) -> None:
+    # Cabin: 147 values
+    assert kinds(recommend(titanic, "Cabin", intent="distribution")) == [
+        "bar_top",
+        "treemap",
+    ]
+
+
+def test_ordinal_alone_keeps_its_order(titanic: pd.DataFrame) -> None:
+    dictionary = {"columns": {"Pclass": {"order": [1, 2, 3]}}}
+    specs = recommend(titanic, "Pclass", intent="distribution", dictionary=dictionary)
+    assert kinds(specs) == ["bar_ordered", "bar_cumulative"]
+
+
+def test_boolean_alone(titanic: pd.DataFrame) -> None:
+    assert recommend(titanic, "Survived", intent="composition")[0].kind == "bar_100"
+
+
+def test_date_alone() -> None:
+    orders = pd.DataFrame({"day": pd.date_range("2026-11-01", periods=30, freq="D")})
+    assert kinds(recommend(orders, "day", intent="trend")) == [
+        "count_line",
+        "count_bar_period",
+    ]
+
+
+def test_one_variable_impossible_intent(titanic: pd.DataFrame) -> None:
+    with pytest.raises(ValueError, match="'Fare' \\(numeric\\)") as error:
+        recommend(titanic, "Fare", intent="trend")
+    assert "Possible intents for these columns: distribution" in str(error.value)
+
+
+def test_one_identifier_is_refused(titanic: pd.DataFrame) -> None:
+    with pytest.raises(ValueError, match="PassengerId.*identifier"):
+        recommend(titanic, "PassengerId")
+
+
+def test_one_text_column_is_refused(titanic: pd.DataFrame) -> None:
+    with pytest.raises(ValueError, match="Name.*free text"):
+        recommend(titanic, "Name")
+
+
+# ---------------------------------------------------------------------------
+# Without an intent: grouped by intent, at most 2 per intent (EF-24)
+# ---------------------------------------------------------------------------
+
+
+def test_sex_without_intent_gives_distribution_and_composition(
+    titanic: pd.DataFrame,
+) -> None:
+    specs = recommend(titanic, "Sex")
+    assert [(s.intent, s.kind) for s in specs] == [
+        ("distribution", "bar_sorted"),
+        ("distribution", "bar_100"),
+        ("composition", "donut"),  # the bars are not shown twice
+    ]
+    assert [s.rank for s in specs] == [1, 2, 3]
+
+
+def test_at_most_2_per_intent(titanic: pd.DataFrame) -> None:
+    specs = recommend(titanic, "Pclass", "Fare")
+    assert [(s.intent, s.kind) for s in specs] == [
+        ("distribution", "density_by_group"),
+        ("distribution", "histogram_overlay"),
+        ("compare", "box"),
+        ("compare", "violin"),
+    ]
+
+
+def test_without_intent_charts_keep_their_order(titanic: pd.DataFrame) -> None:
+    # Fare (numeric) vs Pclass (category): the category goes back on x
+    specs = recommend(titanic, "Fare", "Pclass")
+    assert all(spec.x == "Pclass" for spec in specs)
+
+
+def test_never_more_than_5_charts(titanic: pd.DataFrame) -> None:
+    for x, y in [("Sex", "Embarked"), ("Age", "Fare"), ("Fare", None)]:
+        assert 1 <= len(recommend(titanic, x, y)) <= 5
+
+
+def test_without_intent_and_nothing_possible() -> None:
+    dates = pd.DataFrame(
+        {
+            "start": pd.date_range("2026-01-01", periods=5),
+            "end": pd.date_range("2026-02-01", periods=5),
+        }
+    )
+    with pytest.raises(ValueError, match="No chart is available"):
+        recommend(dates, "start", "end")
