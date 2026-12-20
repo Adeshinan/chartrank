@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- One-variable charts (section 6.1): `suggest(df, x)` and `recommend(df, x)`.
+  Numbers: histogram, box, violin, density curve, ECDF. Categories: sorted
+  bars, 100 % bar, donut (composition only, at most 5 slices, never ★).
+  More than 10 categories: top 10 bars + "Other", treemap. Ordinal: bars in
+  natural order, cumulative bars. Boolean: 100 % bar, two bars, donut.
+  Dates: count per period (line, bars).
+- `intent` is optional: without it, charts are grouped by intent, at most 2
+  per intent, with no chart repeated (EF-24); `g.show()` and `repr(g)` show a
+  title per group (`Gallery.grouped`).
+- Clear errors for one column: impossible intent (lists the possible ones),
+  identifier or free text.
 - Data dictionary (`dictionary=` in `profile()`, `suggest()` and
   `recommend()`): a YAML file or a dict with a `columns` section giving, per
   column, `description`, `unit`, `type`, `order`, `labels` and `role` (`id` or

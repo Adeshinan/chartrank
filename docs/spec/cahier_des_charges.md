@@ -182,10 +182,10 @@ Le catalogue v1.0 est volontairement court : une dizaine de types bien faits plu
 | Type de variable | Intention | Candidats (★ en premier) |
 | --- | --- | --- |
 | Numérique | distribution | ★ histogramme · boîte à moustaches · violon · courbe de densité · ECDF |
-| Catégorie (≤ 10 valeurs) | distribution / composition | ★ barres triées · barres empilées 100 % · camembert (≤ 5 parts seulement) |
+| Catégorie (≤ 10 valeurs) | distribution / composition | ★ barres triées · barre empilée 100 % · donut (composition seulement, ≤ 5 parts, jamais ★ ; remplace le camembert, décision du 15 déc.) |
 | Catégorie (> 10 valeurs) | distribution | ★ barres horizontales top 10 + « Autres » · treemap |
 | Ordinal | distribution | ★ barres dans l'ordre naturel · barres cumulées |
-| Booléen | composition | ★ barre unique 100 % · deux barres |
+| Booléen | composition | ★ barre unique 100 % · deux barres · donut |
 | Date | trend | ★ courbe des effectifs par période · barres par période |
 
 ### 6.2 Deux variables

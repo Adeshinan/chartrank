@@ -89,7 +89,7 @@ Les exigences EF-xx / ENF-xx sont dans `docs/spec/cahier_des_charges.md`.
 - **Attendu** : entrées DataFrame ou chemin ; indicateurs (manquants, distincts, asymétrie, extrêmes, catégorie dominante) ; `thresholds=` ; `types=` avec erreur claire ; objet `Profile` avec `.to_frame()`.
 - **Tester** : chiffres stockés en texte, dates européennes, « Oui/Non » ; colonne mal orthographiée → suggestion ; 100 000 lignes < 1 s.
 
-### [ ] 2.2 · Dictionnaire de données — 18 déc.
+### [x] 2.2 · Dictionnaire de données — 18 déc.
 - **Branche** : `feat/dictionary` · **Mode** : guide · **Exigences** : EF-10 à EF-12
 - **Notions** : validation de YAML, ordre de priorité (`types=` > dictionnaire > détection).
 - **Attendu** : clés `description`, `unit`, `type`, `order`, `labels`, `role` (`id`, `ignore`) ; YAML ou `dict` ; messages clairs.
