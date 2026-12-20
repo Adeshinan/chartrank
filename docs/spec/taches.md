@@ -95,7 +95,7 @@ Les exigences EF-xx / ENF-xx sont dans `docs/spec/cahier_des_charges.md`.
 - **Attendu** : clés `description`, `unit`, `type`, `order`, `labels`, `role` (`id`, `ignore`) ; YAML ou `dict` ; messages clairs.
 - **Tester** : `Pclass` devient ordinal ; colonne absente → suggestion ; dictionnaire vide = aucun changement.
 
-### [ ] 2.3 · Catalogue complet (1 et 2 variables) — 19–20 déc.
+### [x] 2.3 · Catalogue complet (1 et 2 variables) — 19–20 déc.
 - **Ajout décidé le 15 déc.** : le **donut** comme proposition (jamais ★, au plus 5 parts) pour la composition d'une catégorie, familier aux utilisateurs de Power BI ; les barres restent recommandées.
 - **Branche** : `feat/catalog-full` · **Mode** : guide pour le catalogue, binôme pour les rendus · **Exigences** : EF-20 à EF-25
 - **Notions** : ECDF, densité (KDE), treemap, heatmap d'effectifs, aires empilées.

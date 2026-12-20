@@ -1,20 +1,21 @@
 """Recommender: from one or two columns (and an intent) to a ranked list of charts.
 
-Catalog only for now. Guard rules (log scale, top N...) and explanations
-("good for / avoid if") come in tasks 2.4 and 2.5.
+The catalog gives the candidate charts; the guard rules (``guards.py``) then
+remove, reorder or adjust them for these data (log scale, top 10...).
+Explanations ("good for / avoid if") come in task 2.5.
 """
 
 from chartrank._validation import check_choice
 from chartrank.catalog import (
     INTENTS,
     MAX_PER_INTENT,
-    allowed,
     candidates,
     plot_type,
     single_plot_type,
 )
 from chartrank.data import DataSource, load
 from chartrank.dictionary import DictionarySource, load_dictionary
+from chartrank.guards import Context, apply_guards
 from chartrank.profile import ColumnProfile, Profile, profile
 from chartrank.spec import ChartSpec
 
@@ -66,7 +67,7 @@ def recommend(
         >>> import pandas as pd
         >>> df = pd.DataFrame({"Pclass": [1, 2, 3, 3], "Fare": [80.0, 21.5, 7.9, 8.1]})
         >>> [spec.kind for spec in recommend(df, "Pclass", "Fare", "compare")]
-        ['box', 'violin', 'bar_median', 'strip']
+        ['strip', 'box', 'violin', 'bar_median']
         >>> [(s.intent, s.kind) for s in recommend(df, "Pclass")]
         [('distribution', 'bar_sorted'), ('distribution', 'bar_100'), ('composition', 'donut')]
     """  # noqa: E501
@@ -116,10 +117,9 @@ def recommend_with_profile(
     if intent is None:
         specs = _grouped_by_intent(pair)
     else:
-        kinds, x, y = pair.lookup(intent)
-        if not kinds:
+        specs = pair.guarded(intent)
+        if not specs:
             raise ValueError(_impossible_intent_message(pair, intent))
-        specs = [ChartSpec(kind=kind, x=x, y=y, intent=intent) for kind in kinds]
     ranked = [
         spec.with_rank(rank) for rank, spec in enumerate(specs[:MAX_CHARTS], start=1)
     ]
@@ -131,27 +131,34 @@ class _Pair:
 
     def __init__(self, columns: Profile, x: str, y: str | None) -> None:
         self.x, self.y = x, y
-        self.distinct = {c.name: c.distinct for c in columns}
         if y is None:
             self.type_x = _plot_type_of(columns[x], single=True)
             self.type_y: str | None = None
+            plot_types = {x: self.type_x}
         else:
             self.type_x = _plot_type_of(columns[x])
             self.type_y = _plot_type_of(columns[y])
+            plot_types = {x: self.type_x, y: self.type_y}
+        self.context = Context(columns.data, columns, plot_types)
 
-    def lookup(self, intent: str) -> tuple[list[str], str, str | None]:
-        """Chart kinds for an intent, and the (x, y) order they need.
+    def lookup(self, intent: str) -> tuple[tuple[str, ...], str, str | None]:
+        """Chart kinds of the catalog for an intent, and the (x, y) they need.
 
         The catalog may only know the other order (numbers on x, categories
-        on y): then x and y are swapped. Charts that would mislead with this
-        data (a donut with too many slices) are left out.
+        on y): then x and y are swapped.
         """
         x, y = self.x, self.y
         kinds = candidates(self.type_x, self.type_y, intent)
         if not kinds and self.type_y is not None and y is not None:
             kinds = candidates(self.type_y, self.type_x, intent)
             x, y = y, x
-        return [k for k in kinds if allowed(k, self.distinct[x])], x, y
+        return kinds, x, y
+
+    def guarded(self, intent: str) -> list[ChartSpec]:
+        """The charts of an intent after the guard rules, best first."""
+        kinds, x, y = self.lookup(intent)
+        specs = [ChartSpec(kind=kind, x=x, y=y, intent=intent) for kind in kinds]
+        return apply_guards(specs, self.context)
 
     def possible_intents(self) -> list[str]:
         return [intent for intent in INTENTS if self.lookup(intent)[0]]
@@ -169,10 +176,10 @@ def _grouped_by_intent(pair: _Pair) -> list[ChartSpec]:
     specs: list[ChartSpec] = []
     shown: set[str] = set()
     for intent in intents:
-        kinds, x, y = pair.lookup(intent)
-        new = [kind for kind in kinds if kind not in shown][:MAX_PER_INTENT]
-        shown.update(new)
-        specs += [ChartSpec(kind=kind, x=x, y=y, intent=intent) for kind in new]
+        guarded = pair.guarded(intent)
+        new = [spec for spec in guarded if spec.kind not in shown][:MAX_PER_INTENT]
+        shown.update(spec.kind for spec in new)
+        specs += new
     return specs
 
 

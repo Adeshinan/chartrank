@@ -26,8 +26,10 @@ class Chart:
         >>> import pandas as pd
         >>> df = pd.DataFrame({"Pclass": [1, 2, 3, 3], "Fare": [80.0, 21.5, 7.9, 8.1]})
         >>> chart = suggest(df, "Pclass", "Fare", "compare").best
-        >>> chart
-        Chart(★ Box plot: Fare by Pclass)
+        >>> chart  # only 4 rows: every point is shown (guard rule small_n)
+        Chart(★ Strip plot (every point): Fare by Pclass)
+        >>> chart.notes
+        ('Only 4 rows: every point is shown.',)
     """  # noqa: E501
 
     def __init__(self, spec: ChartSpec, data: pd.DataFrame) -> None:
@@ -38,6 +40,11 @@ class Chart:
     def figure(self) -> Any:
         """The Plotly figure (``plotly.graph_objects.Figure``), drawn once."""
         return render(self.spec, self._data)
+
+    @property
+    def notes(self) -> tuple[str, ...]:
+        """Facts shown under the chart: rows left out, log scale, top 10..."""
+        return self.spec.notes
 
     @property
     def title(self) -> str:
@@ -128,10 +135,15 @@ class Gallery:
                 default_height="380px",
             )
             border = "3px solid #f2b705" if chart.spec.is_best else "1px solid #ddd"
+            notes = "".join(
+                f'<div style="font:12px sans-serif;color:#555;margin:2px 8px">'
+                f"{html.escape(note)}</div>"
+                for note in chart.notes
+            )
             cells.append(
                 f'<div style="border:{border};border-radius:8px;padding:4px">'
                 f'<div style="font:600 14px sans-serif;margin:4px 8px">'
-                f"[{i}] {html.escape(chart.title)}</div>{figure_html}</div>"
+                f"[{i}] {html.escape(chart.title)}</div>{figure_html}{notes}</div>"
             )
         return (
             '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));'

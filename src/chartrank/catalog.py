@@ -15,9 +15,6 @@ INTENTS = ("distribution", "compare", "relationship", "composition", "trend")
 #: category with more values than this is drawn as "many_categories" (top 10).
 DISCRETE_AS_CATEGORY_MAX = 10
 
-#: A donut never has more slices than this (section 6.4: no misleading pie).
-DONUT_MAX_SLICES = 5
-
 #: Without an intent, at most this many charts per intent (EF-24).
 MAX_PER_INTENT = 2
 
@@ -43,7 +40,8 @@ _CAT_ONE = ("bar_sorted", "bar_100")
 #: Order adjusted after the golden test (decision of 15 Dec 2026): density curves
 #: before overlaid histograms, line + rolling mean before the raw line, rate by
 #: bin before box plots for a boolean. The donut (decision of 15 Dec 2026) is
-#: only a proposal for a composition, never ★, and only up to 5 slices.
+#: only a proposal for a composition, never ★; the guard rule ``forbidden``
+#: removes it above 5 slices.
 CATALOG: dict[tuple[str, str | None, str], tuple[str, ...]] = {
     # --- One variable (section 6.1) -------------------------------------------
     ("numeric", None, "distribution"): (
@@ -140,12 +138,3 @@ def candidates(type_x: str, type_y: str | None, intent: str) -> tuple[str, ...]:
 def possible_intents(type_x: str, type_y: str | None) -> list[str]:
     """List the intents that have at least one chart for these plot types."""
     return [intent for intent in INTENTS if candidates(type_x, type_y, intent)]
-
-
-def allowed(kind: str, n_distinct_x: int) -> bool:
-    """False for a chart that would mislead with this data.
-
-    For now: a donut with more than ``DONUT_MAX_SLICES`` slices (the other
-    guard rules come in task 2.4).
-    """
-    return not (kind == "donut" and n_distinct_x > DONUT_MAX_SLICES)

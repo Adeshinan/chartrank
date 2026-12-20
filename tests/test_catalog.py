@@ -4,9 +4,7 @@ import pytest
 
 from chartrank.catalog import (
     CATALOG,
-    DONUT_MAX_SLICES,
     INTENTS,
-    allowed,
     candidates,
     plot_type,
     possible_intents,
@@ -90,13 +88,6 @@ def test_donut_is_never_the_recommendation() -> None:
     # decision of 15 Dec 2026: a proposal only, the bars stay ★
     for kinds in CATALOG.values():
         assert kinds[0] != "donut"
-
-
-def test_donut_has_at_most_5_slices() -> None:
-    assert DONUT_MAX_SLICES == 5
-    assert allowed("donut", 5)
-    assert not allowed("donut", 6)
-    assert allowed("bar_sorted", 50)
 
 
 # ---------------------------------------------------------------------------

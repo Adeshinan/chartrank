@@ -9,6 +9,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Guard rules (`guards.py`, EF-30 to EF-35), applied in a fixed order to the
+  charts of each intent: `forbidden` (no 3D, double axis, donut over 5
+  slices), `top_n` (top 10 + "Other"), `natural_order` (declared order, days
+  and months in English or French, numbers; otherwise by frequency),
+  `skewed_log` (log scale for skewness > 2 without negative values and at
+  most 5 % of zeros, never on bars; box first in `compare`), `overplotting`
+  (over 5,000 points: 2D histogram ★, transparent scatter), `small_n` (under
+  30 rows: strip plot ★), `imbalanced` (caution and group sizes when a group
+  holds under 5 % of the rows), `missing_note` (rows left out are counted).
+- `ChartSpec.notes` (shown under each chart in `g.show()`), `ChartSpec.cautions`
+  (for the "avoid if" explanations), `ChartSpec.get()`, `add_transform()`,
+  `add_note()`, `add_caution()`; `Chart.notes`; "(log scale)" in titles.
+- The golden test is now blocking: the ★ must match the human choice in at
+  least 70 % of the 30 reference pairs (currently 83 %).
+
+### Changed
+
+- `ChartSpec.transforms` holds tuples such as `("log", "y")` or
+  `("top_n", "x", 10)`. Text categories are drawn by frequency, the most
+  frequent first (EF-33). The donut limit moved from the catalog to the
+  `forbidden` guard rule.
 - One-variable charts (section 6.1): `suggest(df, x)` and `recommend(df, x)`.
   Numbers: histogram, box, violin, density curve, ECDF. Categories: sorted
   bars, 100 % bar, donut (composition only, at most 5 slices, never ★).
