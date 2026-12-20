@@ -1,7 +1,8 @@
 """Golden pairs (task 1.4): the 30 reference cases and the ★ agreement.
 
-The validity tests are blocking. The agreement is only printed for now
-(run ``pytest tests/golden -s``); it becomes blocking at 70 % in phase 2.
+All tests are blocking, including the agreement between the ★ and the human
+choices: at least 70 % since task 2.4 (run ``pytest tests/golden -s`` to see
+the report).
 """
 
 import string
@@ -97,6 +98,14 @@ def test_report_counts_agreement_and_lists_disagreements() -> None:
     assert "p2: ★ box, humans violin" in text
 
 
-def test_print_agreement() -> None:
-    """Not blocking yet: prints the agreement (pytest -s to see it)."""
-    print("\n" + golden.report(golden.results()))
+#: Minimum share of pairs where the ★ is the chart most testers chose.
+MIN_AGREEMENT = 0.70
+
+
+def test_agreement_is_at_least_70_percent() -> None:
+    """Blocking since task 2.4 (pytest -s prints the full report)."""
+    rows = golden.results()
+    print("\n" + golden.report(rows))
+    assert rows, "no answer in tests/golden/answers.csv"
+    agreement = sum(row.agrees for row in rows) / len(rows)
+    assert agreement >= MIN_AGREEMENT, golden.report(rows)

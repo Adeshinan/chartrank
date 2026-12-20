@@ -45,3 +45,15 @@ def test_with_rank_returns_a_new_spec() -> None:
     ranked = spec.with_rank(1)
     assert ranked.rank == 1
     assert spec.rank == 0  # the original is untouched
+
+
+def test_transforms_notes_and_cautions() -> None:
+    spec = ChartSpec(kind="box", x="Pclass", y="Fare", intent="compare")
+    changed = spec.add_transform(("log", "y")).add_note("a").add_note("a")
+    changed = changed.add_caution("b").add_caution("b")
+    assert changed.get("log") == [("y",)]
+    assert changed.get("top_n") == []
+    assert changed.notes == ("a",)  # never repeated
+    assert changed.cautions == ("b",)
+    assert spec.transforms == ()  # the original is unchanged (frozen)
+    assert hash(changed)  # still hashable

@@ -41,8 +41,8 @@ def test_iteration_and_negative_index(gallery: cr.Gallery) -> None:
 def test_repr_lists_the_charts(gallery: cr.Gallery) -> None:
     text = repr(gallery)
     assert text.startswith("Gallery of 4 charts:")
-    assert "[0] ★ Box plot: Fare by Pclass" in text
-    assert repr(gallery.best) == "Chart(★ Box plot: Fare by Pclass)"
+    assert "[0] ★ Box plot: Fare by Pclass (log scale)" in text
+    assert repr(gallery.best) == "Chart(★ Box plot: Fare by Pclass (log scale))"
 
 
 def test_html_grid_shows_every_chart(gallery: cr.Gallery) -> None:

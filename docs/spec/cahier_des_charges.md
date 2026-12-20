@@ -204,9 +204,9 @@ Le catalogue v1.0 est volontairement court : une dizaine de types bien faits plu
 
 | Situation détectée | Seuil par défaut | Action |
 | --- | --- | --- |
-| Distribution très étirée | asymétrie > 2 et valeurs > 0 | Échelle log, indiquée dans le titre ; la boîte passe devant l'histogramme en `compare`. |
+| Distribution très étirée | asymétrie > 2, aucune valeur négative, au plus 5 % de zéros (comptés dans une note, décision du 20 déc.) | Échelle log, indiquée dans le titre ; jamais sur des barres ; la boîte passe devant en `compare`. |
 | Trop de catégories | > 10 | Top 10 + « Autres », comptés en légende. |
-| Trop de points | > 5 000 | Hexbin ou densité devient ★ ; le nuage simple reste proposé avec transparence. |
+| Trop de points | > 5 000 | Histogramme 2D (`density_heatmap`) devient ★ ; le nuage simple reste proposé avec transparence. |
 | Groupes très déséquilibrés | un groupe < 5 % | Avertissement dans « à éviter si » ; effectifs affichés sous chaque groupe. |
 | Petits effectifs | < 30 lignes | Points individuels (strip) devant boîte et violon. |
 | Valeurs manquantes | > 0 | Nombre exclu affiché sous le graphique. |

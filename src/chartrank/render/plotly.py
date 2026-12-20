@@ -73,6 +73,14 @@ def render(spec: ChartSpec, df: pd.DataFrame) -> go.Figure:
             f"Known kinds: {', '.join(sorted(RENDERERS))}."
         )
     figure = renderer(spec, df)
+    # transforms decided by the guard rules
+    for (axis,) in spec.get("log"):
+        if axis == "x":
+            figure.update_xaxes(type="log")
+        else:
+            figure.update_yaxes(type="log")
+    for (opacity,) in spec.get("opacity"):
+        figure.update_traces(marker_opacity=opacity, selector={"mode": "markers"})
     figure.update_layout(title=chart_title(spec))
     return figure
 
@@ -81,9 +89,10 @@ def chart_title(spec: ChartSpec) -> str:
     """Title shown above the chart, with ★ for the recommended one."""
     star = "★ " if spec.is_best else ""
     label = KIND_LABELS.get(spec.kind, spec.kind)
+    scale = " (log scale)" if spec.get("log") else ""
     if spec.y is None:
-        return f"{star}{label}: {spec.x}"
-    return f"{star}{label}: {spec.y} by {spec.x}"
+        return f"{star}{label}: {spec.x}{scale}"
+    return f"{star}{label}: {spec.y} by {spec.x}{scale}"
 
 
 def _register(kind: str) -> Callable[[Renderer], Renderer]:
@@ -102,9 +111,19 @@ def _register(kind: str) -> Callable[[Renderer], Renderer]:
 
 
 def _data(spec: ChartSpec, df: pd.DataFrame) -> pd.DataFrame:
-    """The two columns of the spec, without missing values (a new DataFrame)."""
+    """The column(s) of the spec, without missing values (a new DataFrame).
+
+    With a ``top_n`` transform, only the most frequent labels of that column
+    are kept; the others become "Other".
+    """
     columns = [spec.x] if spec.y is None else [spec.x, spec.y]
-    return df[columns].dropna()
+    data = df[columns].dropna()
+    for role, n in spec.get("top_n"):
+        column = getattr(spec, role)
+        labels = data[column].astype(str)
+        kept = labels.value_counts().index[:n]
+        data = data.assign(**{column: labels.where(labels.isin(kept), "Other")})
+    return data
 
 
 def _as_labels(series: "pd.Series[Any]") -> "pd.Series[Any]":
@@ -112,9 +131,34 @@ def _as_labels(series: "pd.Series[Any]") -> "pd.Series[Any]":
     return series.astype(str)
 
 
-def _order(series: "pd.Series[Any]") -> list[str]:
-    """Category order: natural order of the values (1st, 2nd, 3rd class...)."""
-    return [str(value) for value in sorted(series.unique())]
+def _order(spec: ChartSpec, role: str, series: "pd.Series[Any]") -> list[str]:
+    """Order of the labels of a category column.
+
+    The order chosen by the guard rule ``natural_order`` (declared order,
+    days, months, or frequency) if any; otherwise the sorted values, so that
+    numbers keep their order (1st, 2nd, 3rd class...).
+    """
+    values = list(series.unique())
+    try:
+        default = [str(value) for value in sorted(values)]
+    except TypeError:  # mixed types: sort as text
+        default = sorted(str(value) for value in values)
+    for args in spec.get("order"):
+        if args[0] == role:
+            declared = [label for label in args[1] if label in default]
+            return declared + [label for label in default if label not in declared]
+    return default
+
+
+def _with_counts(
+    spec: ChartSpec, labels: "pd.Series[Any]", order: list[str]
+) -> tuple["pd.Series[Any]", list[str]]:
+    """With a ``counts`` transform, add each group's size: "Q (n=77)"."""
+    if not spec.get("counts"):
+        return labels, order
+    sizes = labels.value_counts()
+    named = {label: f"{label} (n={sizes[label]})" for label in order}
+    return labels.map(named), [named[label] for label in order]
 
 
 def _by_group(
@@ -127,8 +171,9 @@ def _by_group(
     column passed as a Series.
     """
     data = _data(spec, df)
-    order = _order(data[spec.x])
-    return data.assign(**{spec.x: _as_labels(data[spec.x])}), {spec.x: order}
+    order = _order(spec, "x", data[spec.x])
+    labels, order = _with_counts(spec, _as_labels(data[spec.x]), order)
+    return data.assign(**{spec.x: labels}), {spec.x: order}
 
 
 def _period(dates: "pd.Series[Any]") -> "pd.Series[Any]":
@@ -193,18 +238,22 @@ TOP_N = 10
 
 
 def _value_counts(spec: ChartSpec, df: pd.DataFrame) -> "pd.Series[int]":
-    """Number of rows per value, the most frequent first, values as text."""
-    counts = _data(spec, df)[spec.x].value_counts()
-    counts.index = pd.Index([str(value) for value in counts.index])
+    """Number of rows per value, values as text.
+
+    The most frequent first, unless the guard rules chose a natural order
+    (declared order, days, months).
+    """
+    counts = _as_labels(_data(spec, df)[spec.x]).value_counts()
+    if spec.get("order"):
+        counts = counts.reindex(_order(spec, "x", pd.Series(counts.index)))
     return counts
 
 
 def _natural_counts(spec: ChartSpec, df: pd.DataFrame) -> "pd.Series[int]":
     """Number of rows per value, in the natural order of the values."""
     values = _data(spec, df)[spec.x]
-    counts = values.value_counts().reindex(sorted(values.unique()))
-    counts.index = pd.Index([str(value) for value in counts.index])
-    return counts
+    counts = _as_labels(values).value_counts()
+    return counts.reindex(_order(spec, "x", values))
 
 
 @_register("bar_sorted")
@@ -331,9 +380,14 @@ def _violin(spec: ChartSpec, df: pd.DataFrame) -> go.Figure:
 
 @_register("bar_median")
 def _bar_median(spec: ChartSpec, df: pd.DataFrame) -> go.Figure:
-    data = _data(spec, df)
-    by_group = data.groupby(spec.x, sort=True)[_y(spec)]
-    q1, median, q3 = by_group.quantile(0.25), by_group.median(), by_group.quantile(0.75)
+    data, orders = _by_group(spec, df)
+    order = orders[spec.x]
+    by_group = data.groupby(spec.x)[_y(spec)]
+    q1, median, q3 = (
+        by_group.quantile(0.25).reindex(order),
+        by_group.median().reindex(order),
+        by_group.quantile(0.75).reindex(order),
+    )
     return go.Figure(
         go.Bar(
             x=[str(value) for value in median.index],
@@ -346,7 +400,9 @@ def _bar_median(spec: ChartSpec, df: pd.DataFrame) -> go.Figure:
                 "arrayminus": median - q1,
             },
         )
-    ).update_layout(xaxis_title=spec.x, yaxis_title=f"median {spec.y}")
+    ).update_layout(
+        xaxis_title=spec.x, yaxis_title=f"median {spec.y}", xaxis_type="category"
+    )
 
 
 @_register("strip")
@@ -364,7 +420,7 @@ def _histogram_overlay(spec: ChartSpec, df: pd.DataFrame) -> go.Figure:
         color=_as_labels(data[spec.x]),
         barmode="overlay",
         opacity=0.6,
-        category_orders={"color": _order(data[spec.x])},
+        category_orders={"color": _order(spec, "x", data[spec.x])},
     ).update_layout(legend_title=spec.x)
 
 
@@ -374,8 +430,9 @@ def _density_by_group(spec: ChartSpec, df: pd.DataFrame) -> go.Figure:
     y = _y(spec)
     grid = np.linspace(data[y].min(), data[y].max(), 200)
     figure = go.Figure()
-    for value in sorted(data[spec.x].unique()):
-        sample = data.loc[data[spec.x] == value, y].to_numpy(dtype=float)
+    labels = _as_labels(data[spec.x])
+    for value in _order(spec, "x", data[spec.x]):
+        sample = data.loc[labels == value, y].to_numpy(dtype=float)
         density = _gaussian_kde(sample, grid)
         if density is not None:
             figure.add_trace(
@@ -440,36 +497,56 @@ def _scatter_trend(spec: ChartSpec, df: pd.DataFrame) -> go.Figure:
 # ---------------------------------------------------------------------------
 
 
-def _counts(spec: ChartSpec, df: pd.DataFrame) -> pd.DataFrame:
-    """Number of rows for each (x, y) pair, as a long table."""
+def _counts(
+    spec: ChartSpec, df: pd.DataFrame
+) -> tuple[pd.DataFrame, dict[str, list[str]]]:
+    """Number of rows for each (x, y) pair, as a long table, and label orders."""
     data = _data(spec, df)
     y = _y(spec)
+    orders = {spec.x: _order(spec, "x", data[spec.x]), y: _order(spec, "y", data[y])}
     counts = data.groupby([spec.x, y]).size().reset_index(name="count")
     counts[spec.x] = _as_labels(counts[spec.x])
     counts[y] = _as_labels(counts[y])
-    return counts
+    return counts, orders
 
 
 @_register("grouped_bar")
 def _grouped_bar(spec: ChartSpec, df: pd.DataFrame) -> go.Figure:
+    counts, orders = _counts(spec, df)
     return px.bar(
-        _counts(spec, df), x=spec.x, y="count", color=_y(spec), barmode="group"
+        counts,
+        x=spec.x,
+        y="count",
+        color=_y(spec),
+        barmode="group",
+        category_orders=orders,
     )
 
 
 @_register("stacked_bar_100")
 def _stacked_bar_100(spec: ChartSpec, df: pd.DataFrame) -> go.Figure:
-    counts = _counts(spec, df)
+    counts, orders = _counts(spec, df)
     counts["percent"] = (
         100 * counts["count"] / counts.groupby(spec.x)["count"].transform("sum")
     )
-    return px.bar(counts, x=spec.x, y="percent", color=_y(spec), barmode="stack")
+    return px.bar(
+        counts,
+        x=spec.x,
+        y="percent",
+        color=_y(spec),
+        barmode="stack",
+        category_orders=orders,
+    )
 
 
 @_register("count_heatmap")
 def _count_heatmap(spec: ChartSpec, df: pd.DataFrame) -> go.Figure:
     data = _data(spec, df)
     table = pd.crosstab(_as_labels(data[_y(spec)]), _as_labels(data[spec.x]))
+    table = table.reindex(
+        index=_order(spec, "y", data[_y(spec)]),
+        columns=_order(spec, "x", data[spec.x]),
+    )
     return go.Figure(
         go.Heatmap(
             z=table.to_numpy(),
@@ -520,34 +597,40 @@ def _area(spec: ChartSpec, df: pd.DataFrame) -> go.Figure:
 # ---------------------------------------------------------------------------
 
 
-def _counts_by_period(spec: ChartSpec, df: pd.DataFrame) -> pd.DataFrame:
+def _counts_by_period(
+    spec: ChartSpec, df: pd.DataFrame
+) -> tuple[pd.DataFrame, dict[str, list[str]]]:
     data = _data(spec, df)
     y = _y(spec)
     periods = data.assign(period=_period(data[spec.x]))
     counts = periods.groupby(["period", y]).size().reset_index(name="count")
     counts[y] = _as_labels(counts[y])
-    return counts
+    return counts, {y: _order(spec, "y", data[y])}
 
 
 @_register("stacked_area_100")
 def _stacked_area_100(spec: ChartSpec, df: pd.DataFrame) -> go.Figure:
+    counts, orders = _counts_by_period(spec, df)
     return px.area(
-        _counts_by_period(spec, df),
+        counts,
         x="period",
         y="count",
         color=_y(spec),
         groupnorm="percent",
+        category_orders=orders,
     ).update_xaxes(title=spec.x)
 
 
 @_register("stacked_bar_period")
 def _stacked_bar_period(spec: ChartSpec, df: pd.DataFrame) -> go.Figure:
+    counts, orders = _counts_by_period(spec, df)
     return px.bar(
-        _counts_by_period(spec, df),
+        counts,
         x="period",
         y="count",
         color=_y(spec),
         barmode="stack",
+        category_orders=orders,
     ).update_xaxes(title=spec.x)
 
 

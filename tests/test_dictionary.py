@@ -217,4 +217,4 @@ def test_dictionary_type_makes_a_column_drawable() -> None:
         recommend(df, "group", "score", "compare")
     dictionary = {"columns": {"score": {"type": "continuous"}}}
     specs = recommend(df, "group", "score", "compare", dictionary=dictionary)
-    assert specs[0].kind == "box"
+    assert "box" in [spec.kind for spec in specs]
