@@ -64,6 +64,13 @@ class ColumnInfo:
         text = self.description or name
         return f"{text} ({self.unit})" if self.unit else text
 
+    def label_of(self, value: Any) -> str:
+        """Label of a value (1 or 1.0 -> "1st"), or the value itself as text."""
+        if isinstance(value, float) and value.is_integer():
+            value = int(value)  # integers become floats next to missing values
+        texts = {str(key): label for key, label in self.labels.items()}
+        return texts.get(str(value), str(value))
+
 
 #: What a column absent from the dictionary gets: nothing set.
 _NOTHING = ColumnInfo()

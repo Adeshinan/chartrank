@@ -10,10 +10,11 @@ from collections.abc import Iterator
 from functools import cached_property
 from typing import Any
 
-import pandas as pd
-
+from chartrank._messages import Messages
 from chartrank.data import DataSource
 from chartrank.dictionary import DictionarySource
+from chartrank.explain import why
+from chartrank.profile import Profile
 from chartrank.recommend import recommend_with_profile
 from chartrank.render.plotly import chart_title, render
 from chartrank.spec import ChartSpec
@@ -32,14 +33,21 @@ class Chart:
         ('Only 4 rows: every point is shown.',)
     """  # noqa: E501
 
-    def __init__(self, spec: ChartSpec, data: pd.DataFrame) -> None:
+    def __init__(self, spec: ChartSpec, profile: Profile, lang: str = "en") -> None:
         self.spec = spec
-        self._data = data
+        #: Profile of the columns drawn; ``profile.data`` holds their values.
+        self.profile = profile
+        self.lang = lang
 
     @cached_property
     def figure(self) -> Any:
         """The Plotly figure (``plotly.graph_objects.Figure``), drawn once."""
-        return render(self.spec, self._data)
+        return render(self.spec, self.profile.data)
+
+    @cached_property
+    def why(self) -> str:
+        """What the chart is good for and when to avoid it, with your numbers."""
+        return why(self.spec, self.profile, Messages(self.lang))
 
     @property
     def notes(self) -> tuple[str, ...]:
@@ -68,10 +76,14 @@ class Gallery:
     intent and each group gets a title.
     """
 
-    def __init__(self, charts: list[Chart], grouped: bool = False) -> None:
+    def __init__(
+        self, charts: list[Chart], grouped: bool = False, lang: str = "en"
+    ) -> None:
         self._charts = charts
         #: True when the charts are grouped by intent (no intent was given).
         self.grouped = grouped
+        #: Language of the explanations and notes.
+        self.lang = lang
 
     @property
     def best(self) -> Chart:
@@ -158,6 +170,7 @@ def suggest(
     intent: str | None = None,
     *,
     dictionary: DictionarySource = None,
+    lang: str = "en",
 ) -> Gallery:
     """Propose 1 to 5 charts for one or two columns, the best one first.
 
@@ -172,18 +185,21 @@ def suggest(
             are grouped by intent, at most 2 per intent.
         dictionary: Optional data dictionary: the path of a YAML file or a
             dict with a ``columns`` section (types, order, units, roles).
+        lang: Language of the explanations (``.why``, ``explain()``) and of
+            the notes: ``"en"`` (default) or ``"fr"``.
 
     Returns:
-        A ``Gallery``: ``g.show()``, ``g.best``, ``g[i]``, ``g[i].figure``.
+        A ``Gallery``: ``g.show()``, ``g.best``, ``g[i]``, ``g[i].figure``,
+        ``g[i].why``.
 
     Raises:
         TypeError: If ``data`` is neither a DataFrame nor a path.
-        ValueError: Unknown column or intent, impossible intent (the
+        ValueError: Unknown column, intent or language, impossible intent (the
             message lists the possible ones), or invalid dictionary.
     """
     specs, columns = recommend_with_profile(
-        data, x, y, intent, function="suggest", dictionary=dictionary
+        data, x, y, intent, function="suggest", dictionary=dictionary, lang=lang
     )
     # draw from the data as ChartRank reads it ("1 200,50" -> 1200.5)
-    charts = [Chart(spec, columns.data) for spec in specs]
-    return Gallery(charts, grouped=intent is None)
+    charts = [Chart(spec, columns, lang) for spec in specs]
+    return Gallery(charts, grouped=intent is None, lang=lang)

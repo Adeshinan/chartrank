@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Explanations with your own numbers (`explain.py`, EF-40 to EF-44):
+  `chart.why` says what each chart is good for, when to avoid it, when the
+  mean is misleading and which groups are fragile; `cr.explain(g)` says why
+  the ★ comes before the next chart.
+- `lang="en"` or `lang="fr"` in `suggest()` and `recommend()`: language of the
+  explanations and notes, with the number formats of that language. Sentences
+  are templates in `locales/en.yaml` and `locales/fr.yaml`, filled with
+  computed values. Chart titles stay in English for now.
+- Explanations use the descriptions, units and labels of the data dictionary.
 - Guard rules (`guards.py`, EF-30 to EF-35), applied in a fixed order to the
   charts of each intent: `forbidden` (no 3D, double axis, donut over 5
   slices), `top_n` (top 10 + "Other"), `natural_order` (declared order, days
