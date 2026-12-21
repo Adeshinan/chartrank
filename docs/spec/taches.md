@@ -102,7 +102,7 @@ Les exigences EF-xx / ENF-xx sont dans `docs/spec/cahier_des_charges.md`.
 - **Attendu** : `suggest(df, x)` et `suggest(df, x, y)` ; 5 intentions ; sans intention → groupes, max 2 par intention ; un rendu pour chaque `kind`.
 - **Tester** : test paramétré sur tout le catalogue ; le test golden tourne toujours.
 
-### [ ] 2.4 · Règles de garde — 21–22 déc.
+### [x] 2.4 · Règles de garde — 21–22 déc.
 - **Branche** : `feat/guards` · **Mode** : guide · **Exigences** : EF-30 à EF-35
 - **Notions** : pourquoi chaque règle (échelle log, surimpression des points, ordre naturel), ordre d'application des règles.
 - **Attendu** : une fonction par règle : `skewed_log` (asym. > 2, valeurs > 0), `top_n` (> 10), `overplotting` (> 5 000 pts → histogramme 2D `density_heatmap` ★), `small_n` (< 30 → strip), `imbalanced` (groupe < 5 %), `natural_order`, `missing_note`, `forbidden` (3D, double axe, camembert > 5 parts).

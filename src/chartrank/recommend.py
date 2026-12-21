@@ -2,9 +2,10 @@
 
 The catalog gives the candidate charts; the guard rules (``guards.py``) then
 remove, reorder or adjust them for these data (log scale, top 10...).
-Explanations ("good for / avoid if") come in task 2.5.
+Explanations ("good for / avoid if") are written by ``explain.py``.
 """
 
+from chartrank._messages import Messages
 from chartrank._validation import check_choice
 from chartrank.catalog import (
     INTENTS,
@@ -38,6 +39,7 @@ def recommend(
     intent: str | None = None,
     *,
     dictionary: DictionarySource = None,
+    lang: str = "en",
 ) -> list[ChartSpec]:
     """Propose charts for one or two columns, the best one first.
 
@@ -53,6 +55,7 @@ def recommend(
             intent, at most 2 per intent (EF-24).
         dictionary: Optional data dictionary (YAML path or dict): types,
             order, roles... (see ``chartrank.dictionary``).
+        lang: Language of the notes and cautions, ``"en"`` or ``"fr"``.
 
     Returns:
         Between 1 and 5 ``ChartSpec``, ranked from 1 (★) onwards.
@@ -72,7 +75,7 @@ def recommend(
         [('distribution', 'bar_sorted'), ('distribution', 'bar_100'), ('composition', 'donut')]
     """  # noqa: E501
     specs, _ = recommend_with_profile(
-        data, x, y, intent, function="recommend", dictionary=dictionary
+        data, x, y, intent, function="recommend", dictionary=dictionary, lang=lang
     )
     return specs
 
@@ -84,6 +87,7 @@ def recommend_with_profile(
     intent: str | None = None,
     function: str = "recommend",
     dictionary: DictionarySource = None,
+    lang: str = "en",
 ) -> tuple[list[ChartSpec], Profile]:
     """Like ``recommend``, and also return the profile of the columns used.
 
@@ -91,6 +95,7 @@ def recommend_with_profile(
     text such as "1 200,50" converted to numbers): that is what the charts
     must be drawn from.
     """
+    words = Messages(lang)
     df = load(data, function)
     names = [x] if y is None else [x, y]
     for name in names:
@@ -112,7 +117,7 @@ def recommend_with_profile(
                 "dictionary. Choose another column, or remove that role."
             )
     columns = profile(df[names], dictionary=known.restrict(names))
-    pair = _Pair(columns, x, y)
+    pair = _Pair(columns, x, y, words)
 
     if intent is None:
         specs = _grouped_by_intent(pair)
@@ -129,7 +134,9 @@ def recommend_with_profile(
 class _Pair:
     """The plot types of the column(s), and the catalog lookups on them."""
 
-    def __init__(self, columns: Profile, x: str, y: str | None) -> None:
+    def __init__(
+        self, columns: Profile, x: str, y: str | None, words: Messages
+    ) -> None:
         self.x, self.y = x, y
         if y is None:
             self.type_x = _plot_type_of(columns[x], single=True)
@@ -139,7 +146,7 @@ class _Pair:
             self.type_x = _plot_type_of(columns[x])
             self.type_y = _plot_type_of(columns[y])
             plot_types = {x: self.type_x, y: self.type_y}
-        self.context = Context(columns.data, columns, plot_types)
+        self.context = Context(columns.data, columns, plot_types, words=words)
 
     def lookup(self, intent: str) -> tuple[tuple[str, ...], str, str | None]:
         """Chart kinds of the catalog for an intent, and the (x, y) they need.

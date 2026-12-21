@@ -1,6 +1,7 @@
 """ChartRank: suggests and explains the right chart for your data and intent."""
 
 from chartrank.dictionary import ColumnInfo, Dictionary
+from chartrank.explain import explain
 from chartrank.gallery import Chart, Gallery, suggest
 from chartrank.profile import ColumnProfile, Profile, profile
 
@@ -14,6 +15,7 @@ __all__ = [
     "Gallery",
     "Profile",
     "__version__",
+    "explain",
     "profile",
     "suggest",
 ]

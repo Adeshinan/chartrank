@@ -28,6 +28,7 @@ from typing import Any
 
 import pandas as pd
 
+from chartrank._messages import Messages
 from chartrank.profile import Profile
 from chartrank.spec import ChartSpec
 
@@ -110,12 +111,14 @@ class Context:
         profile: Their profile (types, skewness, dictionary...).
         plot_types: Column -> plot type ("numeric", "category"...).
         thresholds: Thresholds of the rules (``GUARD_THRESHOLDS``).
+        words: Language of the notes and cautions.
     """
 
     data: pd.DataFrame
     profile: Profile
     plot_types: Mapping[str, str]
     thresholds: Mapping[str, float] = field(default_factory=lambda: GUARD_THRESHOLDS)
+    words: Messages = field(default_factory=Messages)
 
     def complete(self, spec: ChartSpec) -> pd.DataFrame:
         """Rows where every column of the chart has a value."""
@@ -157,8 +160,13 @@ def top_n(specs: list[ChartSpec], context: Context) -> list[ChartSpec]:
             distinct = _distinct(context, column)
             if context.plot_types.get(column) == "category" and distinct > n:
                 spec = spec.add_transform(("top_n", role, n)).add_note(
-                    f"Top {n} of the {distinct} values of {column}; the other "
-                    f"{distinct - n} are grouped in 'Other'."
+                    context.words.say(
+                        "notes.top_n",
+                        n,
+                        distinct=context.words.count(distinct),
+                        others=context.words.count(distinct - n),
+                        column=column,
+                    )
                 )
         result.append(spec)
     return result
@@ -216,10 +224,10 @@ def overplotting(specs: list[ChartSpec], context: Context) -> list[ChartSpec]:
     for spec in specs:
         if spec.kind in ("scatter", "scatter_trend"):
             spec = spec.add_transform(("opacity", 0.3)).add_note(
-                f"{n:,} points: transparency shows where they pile up."
+                context.words.say("notes.opacity", n)
             )
         elif spec.kind == "density_heatmap":
-            spec = spec.add_note(f"{n:,} points: counted in squares, none hidden.")
+            spec = spec.add_note(context.words.say("notes.squares", n))
         result.append(spec)
     return _to_front(result, "density_heatmap")
 
@@ -232,7 +240,7 @@ def small_n(specs: list[ChartSpec], context: Context) -> list[ChartSpec]:
     if n >= context.thresholds["small_n"]:
         return specs
     result = [
-        spec.add_note(f"Only {n} rows: every point is shown.")
+        spec.add_note(context.words.say("notes.small_n", n))
         if spec.kind == "strip"
         else spec
         for spec in specs
@@ -245,7 +253,7 @@ def imbalanced(specs: list[ChartSpec], context: Context) -> list[ChartSpec]:
     result = []
     for spec in specs:
         if spec.kind in _GROUP_CHARTS and spec.y is not None:
-            counts = _drawn_groups(spec, context.complete(spec)).value_counts()
+            counts = drawn_groups(spec, context.complete(spec)).value_counts()
             total = counts.sum()
             small = [
                 (group, int(count))
@@ -253,7 +261,9 @@ def imbalanced(specs: list[ChartSpec], context: Context) -> list[ChartSpec]:
                 if count / total < context.thresholds["imbalanced"]
             ]
             if small:
-                spec = spec.add_caution(_imbalance_caution(spec.x, small, total))
+                spec = spec.add_caution(
+                    _imbalance_caution(spec.x, small, total, context)
+                )
             if small and spec.kind in _GROUP_SHAPES:
                 spec = spec.add_transform(("counts", "x"))
         result.append(spec)
@@ -269,12 +279,16 @@ def missing_note(specs: list[ChartSpec], context: Context) -> list[ChartSpec]:
     left_out = int(rows.isna().any(axis=1).sum())
     if not left_out:
         return specs
+    words = context.words
     missing = {c: int(rows[c].isna().sum()) for c in columns if rows[c].isna().any()}
     if len(missing) == 1:
-        note = f"{left_out} rows without {next(iter(missing))} left out."
+        note = words.say("notes.missing", left_out, column=next(iter(missing)))
     else:
-        detail = ", ".join(f"{n} without {c}" for c, n in missing.items())
-        note = f"{left_out} rows with a missing value left out ({detail})."
+        detail = ", ".join(
+            words.say("notes.missing_detail", count=words.count(n), column=c)
+            for c, n in missing.items()
+        )
+        note = words.say("notes.missing_both", left_out, detail=detail)
     return [spec.add_note(note) for spec in specs]
 
 
@@ -333,9 +347,10 @@ def _skew_reason(column: str | None, context: Context) -> list[str]:
     zeros = int((values == 0).sum())
     if zeros > context.thresholds["log_max_zero_share"] * len(values):
         return []
-    notes = [f"{column} on a log scale (very skewed: skewness {skew:.1f})."]
+    words = context.words
+    notes = [words.say("notes.log", column=column, skew=words.decimal(skew, 1))]
     if zeros:
-        notes.append(f"{zeros} values of {column} equal to 0 cannot be drawn on it.")
+        notes.append(words.say("notes.log_zeros", zeros, column=column))
     return notes
 
 
@@ -360,30 +375,46 @@ def _order_of(
     return tuple(order)
 
 
-def _drawn_groups(spec: ChartSpec, rows: pd.DataFrame) -> "pd.Series[Any]":
-    """The groups of x as drawn: with ``top_n``, the top labels and "Other"."""
-    groups = rows[spec.x]
-    for role, n in spec.get("top_n"):
-        if role == "x":
+def drawn_groups(
+    spec: ChartSpec, rows: pd.DataFrame, role: str = "x"
+) -> "pd.Series[Any]":
+    """The categories as drawn: with ``top_n``, the top labels and "Other"."""
+    groups: pd.Series[Any] = rows[getattr(spec, role)]
+    for limited, n in spec.get("top_n"):
+        if limited == role:
             labels = groups.astype(str)
             kept = labels.value_counts().index[:n]
             groups = labels.where(labels.isin(kept), "Other")
     return groups
 
 
-def _imbalance_caution(column: str, small: list[tuple[Any, int]], total: int) -> str:
+def _imbalance_caution(
+    column: str, small: list[tuple[Any, int]], total: int, context: Context
+) -> str:
     """One sentence for the small groups, the 3 smallest named."""
+    words = context.words
+    label = context.profile.dictionary[column].label_of
     if len(small) == 1:
         group, count = small[0]
-        return (
-            f"group '{group}' of {column} holds only {count / total:.1%} of the "
-            f"rows ({count}): its shape is fragile"
+        return words.say(
+            "cautions.small_group",
+            group=label(group),
+            column=column,
+            share=words.share(count / total),
+            count=words.count(count),
         )
     smallest = sorted(small, key=lambda item: item[1])[:3]
-    named = ", ".join(f"'{g}' {c / total:.1%}" for g, c in smallest)
-    return (
-        f"{len(small)} groups of {column} hold under 5% of the rows each "
-        f"(smallest: {named}): their shapes are fragile"
+    named = ", ".join(
+        words.say("cautions.named_group", group=label(g), share=words.share(c / total))
+        for g, c in smallest
+    )
+    limit = context.thresholds["imbalanced"]
+    return words.say(
+        "cautions.small_groups",
+        groups=len(small),
+        column=column,
+        limit=words.number(100 * limit, "%"),
+        named=named,
     )
 
 
