@@ -109,7 +109,7 @@ Les exigences EF-xx / ENF-xx sont dans `docs/spec/cahier_des_charges.md`.
 - **Tester** : un cas qui déclenche et un qui ne déclenche pas, pour chaque règle ; Titanic Fare par classe → log + boîte ★.
 - **Fini quand** : accord golden **≥ 70 %**, test golden rendu **bloquant**.
 
-### [ ] 2.5 · Explications chiffrées — 2–3 janv.
+### [x] 2.5 · Explications chiffrées — 2–3 janv.
 - **Branche** : `feat/explanations` · **Mode** : guide · **Exigences** : EF-40 à EF-44
 - **Notions** : gabarits de texte (templates) + chiffres calculés, internationalisation (fichiers `locales/en.yaml`, `fr.yaml`), corrélation ≠ causalité.
 - **Attendu** : `.why` (« Bon pour… / À éviter si… » chiffré), `cr.explain(g)`, `lang="fr"`. Titanic : médiane 14,45 £, moyenne 32,20 £.
