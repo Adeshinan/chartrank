@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Target analysis, first part (`chartrank.target`, EF-61, EF-62):
+  `detect_task(df, target)` says whether the target is `binary`,
+  `multiclass` (up to 20 whole-number classes, or categories) or
+  `regression`, the vocabulary of FitRank; `task=` forces it and is checked
+  against the values. `association(df, x, target)` returns
+  `(measure, value, n)` with a measure between 0 and 1 suited to the types:
+  Cramér's V (categories), correlation ratio η (categories and a number) or
+  absolute Spearman correlation (two numbers; dates count as numbers). V and
+  η are bias-corrected so that columns with many categories do not look
+  associated by chance. Rows with a missing value are left out and counted.
 - Explanations with your own numbers (`explain.py`, EF-40 to EF-44):
   `chart.why` says what each chart is good for, when to avoid it, when the
   mean is misleading and which groups are fragile; `cr.explain(g)` says why
