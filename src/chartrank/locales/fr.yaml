@@ -162,3 +162,15 @@ cautions:
   small_group: "le groupe « {group} » de {column} n'a que {share} des lignes ({count}) : sa forme est fragile"
   small_groups: "{groups} groupes de {column} ont chacun moins de {limit} des lignes (les plus petits : {named}) : leur forme est fragile"
   named_group: "« {group} » {share}"
+
+# Écrit par rank() (rank.py)
+rank:
+  excluded: "« {column} » exclue : {reason}."
+  reason_identifier: "identifiant"
+  reason_text: "texte libre"
+  reason_empty: "vide"
+  reason_constant: "constante (une seule valeur)"
+  reason_ignore: "marquée « role: ignore » dans le dictionnaire de données"
+  reason_no_variation: "moins de 2 valeurs différentes dans les lignes où elle et la cible sont connues"
+  leak: "« {column} » est associée presque parfaitement à la cible ({strength}) : vérifier qu'elle n'est pas calculée à partir de la cible."
+  note: "Un lien avec la cible n'est pas l'importance d'une variable dans un modèle. Pour comparer des modèles, voir FitRank."
