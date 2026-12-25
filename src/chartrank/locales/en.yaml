@@ -162,3 +162,15 @@ cautions:
   small_group: "group '{group}' of {column} holds only {share} of the rows ({count}): its shape is fragile"
   small_groups: "{groups} groups of {column} hold under {limit} of the rows each (smallest: {named}): their shapes are fragile"
   named_group: "'{group}' {share}"
+
+# Written by rank() (rank.py)
+rank:
+  excluded: "'{column}' excluded: {reason}."
+  reason_identifier: "identifier"
+  reason_text: "free text"
+  reason_empty: "empty"
+  reason_constant: "constant (a single value)"
+  reason_ignore: "marked 'role: ignore' in the data dictionary"
+  reason_no_variation: "fewer than 2 distinct values in the rows where it and the target are both known"
+  leak: "'{column}' is almost perfectly associated with the target ({strength}): check that it is not computed from the target."
+  note: "An association with the target is not the importance of a variable in a model. To compare models, see FitRank."
