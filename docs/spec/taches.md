@@ -119,7 +119,7 @@ Les exigences EF-xx / ENF-xx sont dans `docs/spec/cahier_des_charges.md`.
 
 ## Phase 3 · Analyse de la cible (4–9 janv.)
 
-### [ ] 3.1 · Tâche + mesures de lien — 4–5 janv.
+### [x] 3.1 · Tâche + mesures de lien — 4–5 janv.
 - **Branche** : `feat/target-measures` · **Mode** : guide · **Exigences** : EF-61, EF-62
 - **Notions** : V de Cramér (et correction de biais de Bergsma), rapport de corrélation η, corrélation de Spearman, pourquoi les ramener entre 0 et 1.
 - **Attendu** : tâche `binary` / `multiclass` / `regression` (ou `task=`) ; `association(df, x, target)` → (mesure, valeur, n).

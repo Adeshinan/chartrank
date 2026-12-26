@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `cr.rank(df, target=)` (EF-60, EF-65, EF-68): ranks every column by the
+  strength of its association with the target. Returns a `Ranking` with
+  `task`, `scores` (DataFrame sorted from the strongest: `variable`,
+  `measure`, `strength`, `n`), `warnings` and `note`. Identifiers, free
+  text, empty and constant columns, and columns marked `role: ignore`, are
+  left out and listed in `warnings`; a strength of 0.95 or more is flagged
+  as a probable data leak. The note recalls that an association is not the
+  importance of a variable in a model, and points to FitRank. Options:
+  `task=`, `top=`, `dictionary=`, `lang=`.
 - Target analysis, first part (`chartrank.target`, EF-61, EF-62):
   `detect_task(df, target)` says whether the target is `binary`,
   `multiclass` (up to 20 whole-number classes, or categories) or
