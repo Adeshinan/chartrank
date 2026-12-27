@@ -14,6 +14,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 
 from chartrank.spec import ChartSpec
+from chartrank.target import positive_class
 
 Renderer = Callable[[ChartSpec, pd.DataFrame], go.Figure]
 
@@ -55,6 +56,8 @@ KIND_LABELS: dict[str, str] = {
     "box_by_class": "Box plots by class",
     "histogram_by_class": "Overlaid histograms by class",
     "rate_by_bin": "Rate by bin",
+    # only proposed by rank(): a category against a binary target
+    "bar_rate": "Rate by group",
 }
 
 RENDERERS: dict[str, Renderer] = {}
@@ -666,5 +669,35 @@ def _rate_by_bin(spec: ChartSpec, df: pd.DataFrame) -> go.Figure:
     ).update_layout(
         xaxis_title=f"{spec.x} (5 bins of equal size)",
         yaxis_title=f"% {spec.y}",
+        yaxis_range=[0, 100],
+    )
+
+
+# ---------------------------------------------------------------------------
+# Category x binary target: rate by group (rank() only)
+# ---------------------------------------------------------------------------
+
+
+@_register("bar_rate")
+def _bar_rate(spec: ChartSpec, df: pd.DataFrame) -> go.Figure:
+    """Share of the positive class in each group, from 0 to 100 %, with sizes."""
+    data = _data(spec, df)
+    y = _y(spec)
+    positive = positive_class(data[y])
+    order = _order(spec, "x", data[spec.x])
+    hits = (data[y] == positive).groupby(_as_labels(data[spec.x]))
+    rate = hits.mean().reindex(order) * 100
+    sizes = hits.size().reindex(order)
+    return go.Figure(
+        go.Bar(
+            x=order,
+            y=rate,
+            text=[f"n={size}" for size in sizes],
+            textposition="outside",
+            cliponaxis=False,
+        )
+    ).update_layout(
+        xaxis={"title": spec.x, "type": "category"},
+        yaxis_title=f"% {y} = {positive}",
         yaxis_range=[0, 100],
     )

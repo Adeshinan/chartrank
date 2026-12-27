@@ -125,7 +125,7 @@ Les exigences EF-xx / ENF-xx sont dans `docs/spec/cahier_des_charges.md`.
 - **Attendu** : tâche `binary` / `multiclass` / `regression` (ou `task=`) ; `association(df, x, target)` → (mesure, valeur, n).
 - **Tester** : valeurs calculées à la main ; variable aléatoire ≈ 0, copie de la cible = 1 ; Titanic : Sex (V ≈ 0,54) et Pclass au-dessus de Age.
 
-### [ ] 3.2 · `rank(df, target=)` — 6–7 janv.
+### [x] 3.2 · `rank(df, target=)` — 6–7 janv.
 - **Branche** : `feat/rank-target` · **Mode** : guide · **Exigences** : EF-60, EF-65, EF-66, EF-68
 - **Notions** : fuite de données (*data leakage*), différence entre lien avec la cible et importance dans un modèle.
 - **Attendu** : `r.task`, `r.scores` (trié), `r.warnings` (id/texte exclus, fuite si force ≥ 0,95), note vers FitRank.

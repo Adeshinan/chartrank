@@ -282,3 +282,13 @@ def test_data_is_never_modified(titanic):
     association(titanic, "Fare", "Survived")
     detect_task(titanic, "Survived")
     assert_frame_equal(titanic, before)
+
+
+def test_positive_class_is_the_larger_value():
+    from chartrank.target import positive_class
+
+    assert positive_class(pd.Series([0, 1, 0])) == 1
+    assert positive_class(pd.Series([True, False])) is True
+    assert positive_class(pd.Series(["no", "yes", None])) == "yes"
+    assert positive_class(pd.Series([1, "b"], dtype=object)) == "b"  # as text
+    assert positive_class(pd.Series([np.nan, np.nan])) is None

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import plotly.graph_objects as go
 import pytest
 from pandas.testing import assert_frame_equal
 
@@ -189,4 +190,200 @@ def test_accepts_a_file(tmp_path, titanic):
 def test_data_is_never_modified(titanic):
     before = titanic.copy()
     cr.rank(titanic, target="Survived")
+    assert_frame_equal(titanic, before)
+
+
+# --- 3.3: the ★ chart of each column and its sentence -----------------------
+
+
+@pytest.fixture(scope="module")
+def penguins():
+    return golden.load_data("penguins.csv")
+
+
+FARE_IN_POUNDS = {"columns": {"Fare": {"unit": "£"}}}
+
+
+def test_sex_sentence_gives_the_survival_rates(ranking):
+    assert ranking["Sex"].why == (
+        "Survived is 1 for 74.2% of the rows where Sex is female, against 18.9% "
+        "where it is male (Cramér's V 0.54)."
+    )
+
+
+def test_sentences_in_french(titanic):
+    r = cr.rank(titanic, "Survived", dictionary=FARE_IN_POUNDS, lang="fr")
+    assert r["Sex"].why == (
+        "Survived vaut 1 pour 74,2 % des lignes où Sex vaut female, contre 18,9 % "
+        "où Sex vaut male (V de Cramér 0,54)."
+    )
+    assert "26 £" in r["Fare"].why and "10,50 £" in r["Fare"].why
+
+
+def test_fare_sentence_compares_the_medians(titanic):
+    r = cr.rank(titanic, "Survived", dictionary=FARE_IN_POUNDS)
+    assert r["Fare"].why == (
+        "The median of Fare is £26 when Survived is 1, against £10.50 when it "
+        "is 0 (η 0.26)."
+    )
+
+
+def test_same_object_every_time(ranking):
+    assert ranking[0] is ranking["Sex"]
+    assert ranking["Sex"] is ranking["Sex"]
+    assert ranking[-1] is ranking[len(ranking) - 1]
+    assert [chart.column for chart in ranking] == list(ranking.scores["variable"])
+
+
+def test_a_ranked_chart_is_a_chart_of_suggest(titanic, ranking):
+    fare = ranking["Fare"]
+    assert isinstance(fare, cr.Chart)
+    assert fare.spec == cr.suggest(titanic, "Fare", "Survived", "compare").best.spec
+    assert isinstance(fare.figure, go.Figure)
+    assert fare.spec.is_best and fare.title.startswith("★")
+    assert (fare.column, fare.target, fare.task) == ("Fare", "Survived", "binary")
+    assert fare.association == association(titanic, "Fare", "Survived")
+
+
+def test_category_against_binary_target_shows_the_rates_with_sizes(ranking):
+    sex = ranking["Sex"]
+    assert sex.spec.kind == "bar_rate"
+    bars = sex.figure.data[0]
+    assert list(bars.x) == ["male", "female"]  # natural_order: most frequent first
+    assert list(bars.y) == pytest.approx([18.9, 74.2], abs=0.05)
+    assert list(bars.text) == ["n=577", "n=314"]
+    assert list(sex.figure.layout.yaxis.range) == [0, 100]  # bars from zero
+
+
+def test_guard_rules_apply(ranking):
+    assert ranking["Ticket"].notes[0].startswith("Top 10 of the 681 values")
+    assert "687 rows without Cabin left out." in ranking["Cabin"].notes
+
+
+def test_no_sentence_claims_a_cause(titanic):
+    for lang in ("en", "fr"):
+        for target in ("Survived", "Fare"):
+            for chart in cr.rank(titanic, target, lang=lang):
+                assert "caus" not in chart.why.lower()
+                assert "because" not in chart.why.lower()
+
+
+def test_numeric_target(titanic):
+    r = cr.rank(titanic, target="Fare")
+    assert r["Pclass"].spec.kind == "box"  # no "relationship" chart: compare
+    assert r["Pclass"].why == (
+        "The median of Fare is 60.29 when Pclass is 1, against 8.05 when it is 3 "
+        "(η 0.59)."
+    )
+    assert r["Age"].spec.kind == "scatter"  # relationship
+    assert r["Age"].why == "Fare tends to rise as Age rises (Spearman 0.14)."
+
+
+def test_falling_numbers():
+    x = np.repeat(np.arange(20.0), 2) + 0.5  # repeated values: not identifiers
+    r = cr.rank(pd.DataFrame({"x": x, "y": 100 - x}), target="y")
+    assert r["x"].why == "y tends to fall as x rises (Spearman 1.00)."
+
+
+def test_multiclass_target_names_the_class_that_varies_most(penguins):
+    r = cr.rank(penguins, target="species")
+    assert r["island"].why.startswith(
+        "species is Adelie for 100.0% of the rows where island is Torgersen"
+    )
+    assert r["flipper_length_mm"].why.startswith(
+        "The median of flipper_length_mm is 216 when species is Gentoo"
+    )
+    assert (
+        r["sex"].why
+        == "Very weak association between sex and species (Cramér's V 0.00)."
+    )
+
+
+def test_equal_medians_still_name_two_groups(ranking):
+    assert ranking["Age"].why == (
+        "The median of Age is 28 when Survived is 0, against 28 when it is 1 (η 0.07)."
+    )
+
+
+def test_dates():
+    day = pd.date_range("2026-01-01", periods=60, freq="D")
+    value = np.repeat(np.arange(30.0), 2) + 0.5
+    df = pd.DataFrame({"day": day, "value": value, "half": ["a"] * 30 + ["b"] * 30})
+    by_value = cr.rank(df.drop(columns="half"), target="value")
+    assert by_value["day"].spec.kind == "line_rolling"  # trend
+    assert by_value["day"].why == "value tends to rise as day rises (Spearman 1.00)."
+    by_half = cr.rank(df.drop(columns="value"), target="half", lang="fr")
+    assert by_half["day"].spec.intent == "composition"
+    assert by_half["day"].why == (
+        "La médiane de day est de 14/02/2026 quand half vaut b, contre 15/01/2026 "
+        "quand half vaut a (η 0,86)."
+    )
+
+
+def test_descriptions_and_labels_of_the_dictionary(titanic):
+    dictionary = {
+        "columns": {
+            "Survived": {"description": "survival", "labels": {0: "no", 1: "yes"}},
+            "Sex": {"labels": {"female": "women", "male": "men"}},
+        }
+    }
+    r = cr.rank(titanic, "Survived", dictionary=dictionary)
+    assert r["Sex"].why.startswith(
+        "survival is yes for 74.2% of the rows where Sex is women, against 18.9% "
+        "where it is men"
+    )
+
+
+def test_unknown_or_unranked_column(ranking):
+    with pytest.raises(ValueError, match="Did you mean 'Sex'"):
+        ranking["Sx"]
+    with pytest.raises(ValueError, match="'Name' is not in the ranking"):
+        ranking["Name"]
+    with pytest.raises(ValueError, match="'Survived' is not in the ranking"):
+        ranking["Survived"]
+    with pytest.raises(IndexError):
+        ranking[99]
+
+
+def test_top_of_rank_limits_the_charts(titanic):
+    r = cr.rank(titanic, "Survived", top=2)
+    assert len(list(r)) == 2
+    with pytest.raises(ValueError, match="'Fare' is not in the ranking"):
+        r["Fare"]
+
+
+def test_show_in_a_notebook(ranking, monkeypatch):
+    shown = []
+    monkeypatch.setattr("IPython.display.display", lambda page: shown.append(page.data))
+    ranking.show(top=5)
+    page = shown[0]
+    assert page.count("plotly-graph-div") == 5
+    assert "[4] Fare · " in page and "[5] " not in page
+    assert "74.2%" in page and "Cramér&#x27;s V 0.54" in page
+    assert "FitRank" in page
+
+
+def test_show_everything_or_nothing(ranking, monkeypatch):
+    shown = []
+    monkeypatch.setattr("IPython.display.display", lambda page: shown.append(page.data))
+    ranking.show(top=None)
+    assert f"[{len(ranking) - 1}] " in shown[0]
+    with pytest.raises(ValueError, match="top must be 1 or more"):
+        ranking.show(top=0)
+
+
+def test_show_without_a_notebook(ranking, monkeypatch, capsys):
+    shown = []
+    monkeypatch.setattr(cr.Chart, "show", lambda self: shown.append(self.title))
+    monkeypatch.setitem(sys.modules, "IPython.display", None)
+    ranking.show(top=2)
+    assert len(shown) == 2
+    assert "74.2%" in capsys.readouterr().out
+
+
+def test_charts_do_not_modify_the_data(titanic):
+    before = titanic.copy()
+    r = cr.rank(titanic, target="Survived")
+    for chart in r:
+        assert chart.figure is not None and chart.why
     assert_frame_equal(titanic, before)

@@ -70,7 +70,8 @@ LOG_AXES: dict[str, dict[str, str]] = {
 
 #: Charts that draw one shape per group of x, and can show each group's size.
 _GROUP_SHAPES = ("box", "violin", "strip", "bar_median")
-_GROUP_CHARTS = (*_GROUP_SHAPES, "density_by_group", "histogram_overlay")
+#: (``bar_rate`` writes the size of each group on its bar.)
+_GROUP_CHARTS = (*_GROUP_SHAPES, "density_by_group", "histogram_overlay", "bar_rate")
 
 _DAYS = [
     ("monday", "mon", "lundi", "lun"),
