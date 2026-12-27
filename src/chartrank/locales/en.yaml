@@ -50,6 +50,7 @@ kinds:
   box_by_class: "box plots by class"
   histogram_by_class: "histograms by class"
   rate_by_bin: "rate by bin"
+  bar_rate: "rate by group"
 
 good_for:
   histogram: "seeing the shape of the {n} values of {x}, from {min} to {max}"
@@ -86,6 +87,7 @@ good_for:
   box_by_class: "comparing {x} between the {k} values of {y}; the median goes from {low} ('{low_group}') to {high} ('{high_group}')"
   histogram_by_class: "comparing where the {n} values of {x} fall for each of the {k} values of {y}"
   rate_by_bin: "seeing how the rate of {y} is associated with {x}; it goes from {low_rate} to {high_rate} depending on the bin"
+  bar_rate: "reading the share of {y} = {positive} in each of the {k} groups of {x}, from {low_rate} ('{low_group}') to {high_rate} ('{high_group}')"
 
 avoid_if:
   histogram: "you need exact percentiles, or the bin width changes the picture"
@@ -122,6 +124,7 @@ avoid_if:
   box_by_class: "you want the rate of {y} rather than the values of {x}"
   histogram_by_class: "the two classes have very different sizes: here {smallest} and {largest} rows"
   rate_by_bin: "you need the exact shape: the values of {x} are grouped into {bins} bins"
+  bar_rate: "you need the counts of each class: only the sizes of the groups are written on the bars"
 
 # Reason of the ★. Every chart that can come first has one.
 star:
@@ -141,6 +144,7 @@ star:
   line_rolling: "the rolling mean brings out the trend between {start} and {end}"
   stacked_area_100: "it shows how the shares of the {k} values change between {start} and {end}"
   rate_by_bin: "it reads directly as a rate, from {low_rate} to {high_rate}"
+  bar_rate: "it reads directly as a rate in each group, from {low_rate} to {high_rate}"
 
 # Written by the guard rules (guards.py), shown under the chart
 notes:
@@ -174,3 +178,12 @@ rank:
   reason_no_variation: "fewer than 2 distinct values in the rows where it and the target are both known"
   leak: "'{column}' is almost perfectly associated with the target ({strength}): check that it is not computed from the target."
   note: "An association with the target is not the importance of a variable in a model. To compare models, see FitRank."
+  strength: "{measure} {value}"
+  measure_cramers_v: "Cramér's V"
+  measure_eta: "η"
+  measure_spearman: "Spearman"
+  why_shares: "{target} is {cls} for {high_share} of the rows where {x} is {high_group}, against {low_share} where it is {low_group} ({strength})."
+  why_medians: "The median of {number} is {high} when {by} is {high_group}, against {low} when it is {low_group} ({strength})."
+  why_rises: "{target} tends to rise as {x} rises ({strength})."
+  why_falls: "{target} tends to fall as {x} rises ({strength})."
+  why_weak: "Very weak association between {x} and {target} ({strength})."

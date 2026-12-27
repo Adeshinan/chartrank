@@ -88,12 +88,17 @@ def recommend_with_profile(
     function: str = "recommend",
     dictionary: DictionarySource = None,
     lang: str = "en",
+    first: tuple[str, ...] = (),
 ) -> tuple[list[ChartSpec], Profile]:
     """Like ``recommend``, and also return the profile of the columns used.
 
     The profile's ``data`` holds the columns as ChartRank reads them (e.g.
     text such as "1 200,50" converted to numbers): that is what the charts
     must be drawn from.
+
+    ``first``: chart kinds put before the catalog's candidates of ``intent``
+    (``rank()`` uses ``("bar_rate",)`` against a binary target). The guard
+    rules apply to them as to the others.
     """
     words = Messages(lang)
     df = load(data, function)
@@ -122,7 +127,7 @@ def recommend_with_profile(
     if intent is None:
         specs = _grouped_by_intent(pair)
     else:
-        specs = pair.guarded(intent)
+        specs = pair.guarded(intent, first)
         if not specs:
             raise ValueError(_impossible_intent_message(pair, intent))
     ranked = [
@@ -161,9 +166,15 @@ class _Pair:
             x, y = y, x
         return kinds, x, y
 
-    def guarded(self, intent: str) -> list[ChartSpec]:
-        """The charts of an intent after the guard rules, best first."""
+    def guarded(self, intent: str, first: tuple[str, ...] = ()) -> list[ChartSpec]:
+        """The charts of an intent after the guard rules, best first.
+
+        ``first`` is only added when the catalog has charts for this intent
+        and x and y were not swapped.
+        """
         kinds, x, y = self.lookup(intent)
+        if kinds and x == self.x:
+            kinds = (*first, *(kind for kind in kinds if kind not in first))
         specs = [ChartSpec(kind=kind, x=x, y=y, intent=intent) for kind in kinds]
         return apply_guards(specs, self.context)
 

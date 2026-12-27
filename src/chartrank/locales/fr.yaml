@@ -50,6 +50,7 @@ kinds:
   box_by_class: "boîtes par classe"
   histogram_by_class: "histogrammes par classe"
   rate_by_bin: "taux par tranche"
+  bar_rate: "taux par groupe"
 
 good_for:
   histogram: "voir la forme des {n} valeurs de {x}, de {min} à {max}"
@@ -86,6 +87,7 @@ good_for:
   box_by_class: "comparer {x} entre les {k} valeurs de {y} ; la médiane va de {low} (« {low_group} ») à {high} (« {high_group} »)"
   histogram_by_class: "comparer où tombent les {n} valeurs de {x} pour chacune des {k} valeurs de {y}"
   rate_by_bin: "voir comment le taux de {y} est associé à {x} ; il va de {low_rate} à {high_rate} selon la tranche"
+  bar_rate: "lire la part de {y} = {positive} dans chacun des {k} groupes de {x}, de {low_rate} (« {low_group} ») à {high_rate} (« {high_group} »)"
 
 avoid_if:
   histogram: "il faut des centiles exacts, ou si la largeur des classes change l'image"
@@ -122,6 +124,7 @@ avoid_if:
   box_by_class: "vous cherchez le taux de {y} plutôt que les valeurs de {x}"
   histogram_by_class: "les deux classes ont des tailles très différentes : ici {smallest} et {largest} lignes"
   rate_by_bin: "il faut la forme exacte : les valeurs de {x} sont regroupées en {bins} tranches"
+  bar_rate: "il vous faut les effectifs de chaque classe : seule la taille des groupes est écrite sur les barres"
 
 # Raison de la ★. Chaque graphique qui peut arriver en tête en a une.
 star:
@@ -141,6 +144,7 @@ star:
   line_rolling: "la moyenne glissante fait ressortir la tendance entre le {start} et le {end}"
   stacked_area_100: "elles montrent comment changent les parts des {k} valeurs entre le {start} et le {end}"
   rate_by_bin: "il se lit directement comme un taux, de {low_rate} à {high_rate}"
+  bar_rate: "il se lit directement comme un taux dans chaque groupe, de {low_rate} à {high_rate}"
 
 # Écrit par les règles de garde (guards.py), affiché sous le graphique
 notes:
@@ -174,3 +178,12 @@ rank:
   reason_no_variation: "moins de 2 valeurs différentes dans les lignes où elle et la cible sont connues"
   leak: "« {column} » est associée presque parfaitement à la cible ({strength}) : vérifier qu'elle n'est pas calculée à partir de la cible."
   note: "Un lien avec la cible n'est pas l'importance d'une variable dans un modèle. Pour comparer des modèles, voir FitRank."
+  strength: "{measure} {value}"
+  measure_cramers_v: "V de Cramér"
+  measure_eta: "η"
+  measure_spearman: "Spearman"
+  why_shares: "{target} vaut {cls} pour {high_share} des lignes où {x} vaut {high_group}, contre {low_share} où {x} vaut {low_group} ({strength})."
+  why_medians: "La médiane de {number} est de {high} quand {by} vaut {high_group}, contre {low} quand {by} vaut {low_group} ({strength})."
+  why_rises: "{target} tend à augmenter quand {x} augmente ({strength})."
+  why_falls: "{target} tend à diminuer quand {x} augmente ({strength})."
+  why_weak: "Lien très faible entre {x} et {target} ({strength})."

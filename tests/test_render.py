@@ -67,6 +67,7 @@ COLUMNS: dict[str, tuple[str, str | None]] = {
     "box_by_class": ("value", "flag"),
     "histogram_by_class": ("value", "flag"),
     "rate_by_bin": ("value", "flag"),
+    "bar_rate": ("group", "flag"),
 }
 
 

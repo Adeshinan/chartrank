@@ -229,3 +229,16 @@ def test_explaining_never_changes_the_data(titanic):
     cr.explain(g)
     assert all(chart.why for chart in g)
     assert_frame_equal(titanic, before)
+
+
+def test_rate_by_group_is_explained(titanic):
+    from chartrank.recommend import recommend_with_profile
+
+    specs, columns = recommend_with_profile(
+        titanic, "Sex", "Survived", "compare", first=("bar_rate",)
+    )
+    chart = cr.Chart(specs[0], columns)
+    assert "the share of Survived = 1 in each of the 2 groups of Sex" in chart.why
+    assert "from 18.9% ('male') to 74.2% ('female')" in chart.why
+    french = cr.Chart(specs[0], columns, "fr")
+    assert "de 18,9 % (« male ») à 74,2 % (« female »)" in french.why

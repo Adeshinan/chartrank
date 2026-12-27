@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Charts of `cr.rank()` (EF-63, EF-64, EF-66): `r["Sex"]` or `r[0]` is the
+  ★ chart of that column against the target, from the same recommender as
+  `suggest()` (intent `compare` for a class target, `relationship` for a
+  numeric one, guard rules included), drawn once and returned as the same
+  object afterwards. Its `.why` is one sentence with the numbers of the
+  data: the share of a class in the groups where it is the highest and the
+  lowest, the highest and the lowest median, or whether the target tends to
+  rise or fall; in English or French, never a claim of causality.
+  `r.show(top=5)` displays the charts of the first columns with their
+  sentence. Against a binary target, a category is drawn as the rate of the
+  positive class in each group, with the size of each group (`bar_rate`,
+  only proposed by `rank()`).
 - `cr.rank(df, target=)` (EF-60, EF-65, EF-68): ranks every column by the
   strength of its association with the target. Returns a `Ranking` with
   `task`, `scores` (DataFrame sorted from the strongest: `variable`,

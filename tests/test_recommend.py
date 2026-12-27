@@ -3,7 +3,7 @@
 import pandas as pd
 import pytest
 
-from chartrank.recommend import recommend
+from chartrank.recommend import recommend, recommend_with_profile
 from chartrank.spec import ChartSpec
 
 
@@ -257,3 +257,31 @@ def test_without_intent_and_nothing_possible() -> None:
     )
     with pytest.raises(ValueError, match="No chart is available"):
         recommend(dates, "start", "end")
+
+
+def test_first_kinds_come_before_the_catalog(titanic: pd.DataFrame) -> None:
+    specs, _ = recommend_with_profile(
+        titanic, "Sex", "Survived", "compare", first=("bar_rate",)
+    )
+    assert kinds(specs) == [
+        "bar_rate",
+        "grouped_bar",
+        "stacked_bar_100",
+        "count_heatmap",
+    ]
+    assert specs[0].is_best
+
+
+def test_first_kinds_are_not_added_when_the_columns_are_swapped(
+    titanic: pd.DataFrame,
+) -> None:
+    # Fare by Survived is drawn as Survived on x: bar_rate needs the category on x
+    specs, _ = recommend_with_profile(
+        titanic, "Fare", "Pclass", "compare", first=("bar_rate",)
+    )
+    assert "bar_rate" not in kinds(specs)
+
+
+def test_suggest_never_proposes_the_rate_by_group(titanic: pd.DataFrame) -> None:
+    # kept out of the catalog: the golden pairs (Pclass x Survived) are frozen
+    assert "bar_rate" not in kinds(recommend(titanic, "Sex", "Survived", "compare"))

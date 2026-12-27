@@ -20,6 +20,7 @@ from chartrank._messages import Messages
 from chartrank.guards import GUARD_THRESHOLDS, drawn_groups
 from chartrank.profile import Profile
 from chartrank.spec import ChartSpec
+from chartrank.target import positive_class
 
 if TYPE_CHECKING:  # gallery.py imports this module
     from chartrank.gallery import Gallery
@@ -214,6 +215,21 @@ def _rate(data: _Data) -> dict[str, object]:
     }
 
 
+def _rate_by_group(data: _Data) -> dict[str, object]:
+    """Share of the positive class of y in each group of x (bar_rate)."""
+    y = _column_y(data)
+    positive = positive_class(data.rows[y])
+    rates = (data.rows[y] == positive).groupby(data.groups("x")).mean()
+    return {
+        "k": data.words.count(len(rates)),
+        "positive": data.label(y, positive),
+        "low_rate": data.words.share(float(rates.min())),
+        "low_group": data.label(data.spec.x, rates.idxmin()),
+        "high_rate": data.words.share(float(rates.max())),
+        "high_group": data.label(data.spec.x, rates.idxmax()),
+    }
+
+
 def _center(data: _Data, column: str) -> dict[str, object]:
     """Median and mean of a numeric column."""
     values = data.rows[column].astype(float)
@@ -291,6 +307,7 @@ _FACTS: dict[str, Callable[[_Data], dict[str, object]]] = {
         (("line", "line_rolling", "area"), _number_over_time),
         (("stacked_area_100", "stacked_bar_period"), _category_over_time),
         (("rate_by_bin",), _rate),
+        (("bar_rate",), _rate_by_group),
     )
     for kind in kinds
 }

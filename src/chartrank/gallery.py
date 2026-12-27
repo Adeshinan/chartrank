@@ -139,28 +139,43 @@ class Gallery:
                     '<div style="grid-column:1/-1;font:700 16px sans-serif;'
                     f'margin:8px 4px 0">{html.escape(chart.spec.intent)}</div>'
                 )
-            figure_html = chart.figure.to_html(
-                full_html=False,
-                # embed plotly.js once (no network call), then reuse it
-                include_plotlyjs=(i == 0),
-                default_width="100%",
-                default_height="380px",
-            )
-            border = "3px solid #f2b705" if chart.spec.is_best else "1px solid #ddd"
-            notes = "".join(
-                f'<div style="font:12px sans-serif;color:#555;margin:2px 8px">'
-                f"{html.escape(note)}</div>"
-                for note in chart.notes
-            )
-            cells.append(
-                f'<div style="border:{border};border-radius:8px;padding:4px">'
-                f'<div style="font:600 14px sans-serif;margin:4px 8px">'
-                f"[{i}] {html.escape(chart.title)}</div>{figure_html}{notes}</div>"
-            )
-        return (
-            '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));'
-            f'gap:12px">{"".join(cells)}</div>'
-        )
+            cells.append(chart_cell(chart, f"[{i}] {chart.title}", chart.notes, i == 0))
+        return grid(cells)
+
+
+def chart_cell(
+    chart: Chart, header: str, lines: tuple[str, ...] | list[str], first: bool
+) -> str:
+    """HTML of one chart in a grid: a header, the figure, then a few lines.
+
+    ``first`` embeds plotly.js (no network call); the next cells reuse it.
+    The recommended chart (★) gets a golden border.
+    """
+    figure_html = chart.figure.to_html(
+        full_html=False,
+        include_plotlyjs=first,
+        default_width="100%",
+        default_height="380px",
+    )
+    border = "3px solid #f2b705" if chart.spec.is_best else "1px solid #ddd"
+    text = "".join(
+        f'<div style="font:12px sans-serif;color:#555;margin:2px 8px">'
+        f"{html.escape(line)}</div>"
+        for line in lines
+    )
+    return (
+        f'<div style="border:{border};border-radius:8px;padding:4px">'
+        f'<div style="font:600 14px sans-serif;margin:4px 8px">'
+        f"{html.escape(header)}</div>{figure_html}{text}</div>"
+    )
+
+
+def grid(cells: list[str]) -> str:
+    """Cells side by side, two per row."""
+    return (
+        '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));'
+        f'gap:12px">{"".join(cells)}</div>'
+    )
 
 
 def suggest(

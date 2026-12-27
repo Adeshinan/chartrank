@@ -217,6 +217,29 @@ def _kind_of(column: ColumnProfile) -> str:
     return "number" if kind in ("numeric", "date") else "categories"
 
 
+def positive_class(values: "pd.Series[Any]") -> Any:
+    """The class whose rate is shown for a binary target: the larger value.
+
+    1 rather than 0, True rather than False, "yes" rather than "no": the
+    usual way to code "the event happened". Without any value, None.
+
+    Example:
+        >>> import pandas as pd
+        >>> positive_class(pd.Series([0, 1, 1])), positive_class(pd.Series(["no", "yes"]))
+        (1, 'yes')
+    """  # noqa: E501
+    # numpy scalars (np.int64(1)) become plain Python values (1)
+    classes = [
+        v.item() if isinstance(v, np.generic) else v for v in values.dropna().unique()
+    ]
+    if not classes:
+        return None
+    try:
+        return max(classes)
+    except TypeError:  # mixed types: compare them as text
+        return max(classes, key=str)
+
+
 def _numbers(values: "pd.Series[Any]") -> "pd.Series[float]":
     """Numbers, or dates as nanoseconds (only their order matters)."""
     if pd.api.types.is_datetime64_any_dtype(values):
