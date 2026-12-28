@@ -10,7 +10,13 @@ import pytest
 from pandas.testing import assert_frame_equal
 
 import chartrank as cr
-from chartrank.rank import LEAK_THRESHOLD, SCORE_COLUMNS
+from chartrank.rank import (
+    INTEREST_COLUMNS,
+    LEAK_THRESHOLD,
+    SCORE_COLUMNS,
+    combine,
+)
+from chartrank.rank import interest as interest_parts
 from chartrank.target import association
 
 sys.path.insert(0, str(Path(__file__).parent / "golden"))
@@ -387,3 +393,82 @@ def test_charts_do_not_modify_the_data(titanic):
     for chart in r:
         assert chart.figure is not None and chart.why
     assert_frame_equal(titanic, before)
+
+
+# --- 3.4: without a target, by visual interest -------------------------------
+
+
+@pytest.fixture(scope="module")
+def interest(titanic):
+    return cr.rank(titanic)
+
+
+def test_without_target_fare_and_cabin_come_first(interest):
+    assert interest.target is None and interest.task is None
+    assert tuple(interest.scores.columns) == INTEREST_COLUMNS
+    assert list(interest.scores["variable"][:2]) == ["Fare", "Cabin"]
+    assert interest.scores["score"].is_monotonic_decreasing
+    assert interest.scores["score"].between(0, 1).all()
+
+
+def test_without_target_every_score_has_its_reason(interest):
+    reasons = interest.scores.set_index("variable")["reason"]
+    assert reasons["Fare"] == "skewed (skewness 4.8), 13.0% extreme values"
+    assert reasons["Cabin"] == "77.1% missing"
+    assert reasons["Parch"] == "'0' holds 76.1% of the values"  # no "extremes"
+    assert reasons["Ticket"] == "nothing unusual"
+
+
+def test_without_target_identifiers_are_excluded(interest):
+    assert interest.warnings == [
+        "'PassengerId' excluded: identifier.",
+        "'Name' excluded: free text.",
+    ]
+    assert "PassengerId" not in list(interest.scores["variable"])
+
+
+def test_without_target_each_column_has_its_distribution_chart(interest):
+    fare = interest["Fare"]
+    assert fare is interest[0]
+    assert fare.spec.y is None and fare.spec.kind == "histogram"
+    assert fare.association is None and fare.target is None
+    assert fare.why == "Fare: skewed (skewness 4.8), 13.0% extreme values."
+
+
+def test_without_target_in_french(titanic):
+    r = cr.rank(titanic, lang="fr")
+    assert (
+        r["Fare"].why
+        == "Fare : asymétrique (asymétrie 4,8), 13,0 % de valeurs extrêmes."
+    )
+    assert r["Cabin"].why == "Cabin : 77,1 % de manquants."
+    assert "distributions" in r.note
+
+
+def test_without_target_display(interest, monkeypatch):
+    text = repr(interest)
+    assert text.startswith("Ranking of 10 columns by visual interest")
+    assert "Visual interest" in interest._repr_html_()
+    shown = []
+    monkeypatch.setattr("IPython.display.display", lambda page: shown.append(page.data))
+    interest.show(top=2)
+    assert "[0] Fare · score 1.00" in shown[0] and "[1] Cabin · score 0.77" in shown[0]
+
+
+def test_without_target_top_and_dates(titanic):
+    assert len(cr.rank(titanic, top=3)) == 3
+    day = pd.date_range("2026-01-01", periods=40, freq="D")
+    r = cr.rank(pd.DataFrame({"day": day, "x": [1.5, 2.5] * 20}))
+    assert r["day"].spec.intent == "trend"
+
+
+def test_task_needs_a_target(titanic):
+    with pytest.raises(ValueError, match="task= needs a target"):
+        cr.rank(titanic, task="binary")
+
+
+def test_interest_parts():
+    assert combine([0.5, 0.5]) == 0.75
+    assert combine([1.0, 0.3]) == 1.0
+    balanced = cr.profile(pd.DataFrame({"g": ["a", "b"] * 20}))["g"]
+    assert interest_parts(balanced) == {"missing": 0.0, "imbalance": 0.0}
