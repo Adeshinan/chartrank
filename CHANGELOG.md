@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `cr.rank(df)` without a target (EF-67): ranks the columns by visual
+  interest. `r.scores` has `variable`, `score` (0 to 1) and `reason` in plain
+  words ("skewed (skewness 4.8), 13.0% extreme values", "77.1% missing").
+  The score combines four documented parts (`INTEREST`): skewness and share
+  of extreme values for numbers, imbalance for categories, missing values
+  for every column, as `1 - (1 - a)(1 - b)...`. `r["Fare"]` is the ★
+  distribution chart of the column. Identifiers and free text are left out
+  and listed in `warnings`. `task=` without a target is refused.
+- `rank()` tested on three datasets (acceptance criterion 12.2): Titanic
+  (binary: Sex and Pclass first), penguins (multiclass: the four body
+  measures before island, sex and year) and tips (regression: total_bill
+  first); a leak column added on purpose is flagged in each one.
 - Charts of `cr.rank()` (EF-63, EF-64, EF-66): `r["Sex"]` or `r[0]` is the
   ★ chart of that column against the target, from the same recommender as
   `suggest()` (intent `compare` for a class target, `relationship` for a

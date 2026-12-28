@@ -131,7 +131,7 @@ Les exigences EF-xx / ENF-xx sont dans `docs/spec/cahier_des_charges.md`.
 - **Attendu** : `r.task`, `r.scores` (trié), `r.warnings` (id/texte exclus, fuite si force ≥ 0,95), note vers FitRank.
 - **Tester** : Titanic → Sex, Pclass en tête ; `leak = Survived * 1` en tête **et** signalé ; cible absente → suggestion ; df inchangé.
 
-### [ ] 3.3 · Graphique ★ par variable + phrase — 8 janv.
+### [x] 3.3 · Graphique ★ par variable + phrase — 8 janv.
 - **Branche** : `feat/rank-charts` · **Mode** : binôme · **Exigences** : EF-63, EF-64, EF-66
 - **Attendu** : `r.show(top=5)` ; `r["Sex"].why` → « Les femmes survivent à 74 %, les hommes à 19 % » ; `r["Fare"].why` → médiane 26 £ contre 10,5 £ ; `r["Sex"]` = même objet que `g.best`.
 - **Tester** : chiffres présents ; `r[0] is r["Sex"]` ; pas de « cause ».
