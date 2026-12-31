@@ -5,6 +5,7 @@ from chartrank.explain import explain
 from chartrank.gallery import Chart, Gallery, suggest
 from chartrank.profile import ColumnProfile, Profile, profile
 from chartrank.rank import Ranking, rank
+from chartrank.render.theme import set_theme
 
 __version__ = "0.1.0"
 
@@ -20,5 +21,6 @@ __all__ = [
     "explain",
     "profile",
     "rank",
+    "set_theme",
     "suggest",
 ]

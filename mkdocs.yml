@@ -51,6 +51,7 @@ plugins:
             Chart catalog: Catalogue des graphiques
             Guard rules: Règles de garde
             Target analysis: Analyse de la cible
+            Look and theme: Apparence et thème
             API reference: Référence de l'API
 
 nav:
@@ -60,6 +61,7 @@ nav:
   - Chart catalog: catalog.md
   - Guard rules: guard-rules.md
   - Target analysis: target-analysis.md
+  - Look and theme: theme.md
   - API reference: api.md
   - FAQ: faq.md
 

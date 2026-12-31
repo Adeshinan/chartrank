@@ -9,6 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Common look (EF-55, ENF-10): every chart uses the Plotly template
+  `chartrank` (light grids, readable fonts, the Okabe-Ito palette for colour
+  vision deficiencies, text contrast of at least 4.5:1). The template is
+  registered in `plotly.io.templates` without becoming Plotly's default.
+- `cr.set_theme("plotly_white")` draws the next charts with another Plotly
+  template (a name or a `Template`); `cr.set_theme()` comes back to
+  ChartRank's. A misspelt name gets a suggestion.
+- Titles and axes from the data dictionary: "Ticket price (£)" instead of
+  "Fare", and the labels of coded values ("1st", "2nd", "3rd") kept in the
+  order of the values.
+- Chart titles and axis words ("count", "density"...) in French with
+  `lang="fr"`.
+- Cards in `g.show()` (EF-52): title with ★, chart, "good for / avoid if"
+  with the numbers of the data, then the notes of the guard rules; the ★ card
+  has an accent border, each chart a text alternative for screen readers. In
+  a notebook, a chart alone (`g.best`) is shown as a card too.
+
 - `cr.rank(df)` without a target (EF-67): ranks the columns by visual
   interest. `r.scores` has `variable`, `score` (0 to 1) and `reason` in plain
   words ("skewed (skewness 4.8), 13.0% extreme values", "77.1% missing").
