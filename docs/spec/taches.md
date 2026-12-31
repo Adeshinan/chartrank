@@ -136,7 +136,7 @@ Les exigences EF-xx / ENF-xx sont dans `docs/spec/cahier_des_charges.md`.
 - **Attendu** : `r.show(top=5)` ; `r["Sex"].why` → « Les femmes survivent à 74 %, les hommes à 19 % » ; `r["Fare"].why` → médiane 26 £ contre 10,5 £ ; `r["Sex"]` = même objet que `g.best`.
 - **Tester** : chiffres présents ; `r[0] is r["Sex"]` ; pas de « cause ».
 
-### [ ] 3.4 · `rank(df)` sans cible + 3 jeux de données — 9 janv.
+### [x] 3.4 · `rank(df)` sans cible + 3 jeux de données — 9 janv.
 - **Branche** : `feat/rank-no-target` · **Mode** : binôme · **Exigences** : EF-67
 - **Attendu** : score d'intérêt (asymétrie, extrêmes, manquants, déséquilibre) avec la raison en clair ; tests sur Titanic (binaire), penguins/Iris (multiclasse), un jeu de régression ; une colonne de fuite ajoutée exprès est signalée dans chaque jeu.
 

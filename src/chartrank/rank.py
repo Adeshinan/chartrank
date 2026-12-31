@@ -210,8 +210,9 @@ class Ranking:
             chart_cell(
                 chart,
                 f"[{i}] {chart.column} · {self._label(chart, words)}",
-                [chart.why, *chart.notes],
+                [chart.why],
                 i == 0,
+                chart.notes,
             )
             for i, chart in enumerate(charts)
         ]
